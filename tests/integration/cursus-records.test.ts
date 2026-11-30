@@ -204,7 +204,7 @@ describe('POST /api/documents/{id}/destroy', () => {
 
 describe('highly confidential records: read by the HR readers only (D-32)', () => {
   const viewer = (id: string, seesAll = false): Viewer => ({
-    user: { id, name: id, initials: 'XX', role: 'collaborateur', title: null, department: 'RHU', site: null, isSystem: false, matricule: null, clavisPersonId: null },
+    user: { id, name: id, initials: 'XX', role: 'collaborateur', title: null, department: 'RHU', site: null, isSystem: false, matricule: null, clavisPersonId: null, keystoneDirector: false },
     seesAll, can: (p) => p === 'read',
   });
   it('hides them from records managers and the HR department, shows them to the holders of the HR readers\' function', async () => {

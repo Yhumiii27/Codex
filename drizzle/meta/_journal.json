@@ -64,6 +64,13 @@
       "when": 1796032272116,
       "tag": "0008_verrou_modification",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796036190449,
+      "tag": "0009_directeur_portefeuille",
+      "breakpoints": true
     }
   ]
 }

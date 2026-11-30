@@ -60,6 +60,10 @@ const among = (column: SQLWrapper, values: readonly string[]) => sql`${column} =
 // matched to a Codex user by Clavis person id, else by personnel number. For anyone else it is absent everywhere
 // (lists, search, counters, exports, its pages answer « introuvable »), records managers included unless they are on
 // the team; for a member, Codex's own rules still apply on top (conf, drafting circle, permissions): the stricter wins.
+// Décision du 30 novembre 2026 (« oui applique la même règle dans Ingenium et Codex », CF-1 of Keystone): Keystone's
+// portfolio director (users.keystone_director, the Keystone role `director` read in clavis.pub_acces) passes the gate of
+// every confidential project, on its team or not; Codex's own rules still apply after it, and it does not make them a
+// member of the project team (conf « confidentiel » still asks for department, team or named reader).
 
 /**
  * The projects user `me` is on the team of, as an SQL condition on a row `p` of projects: their manager, or a person of
@@ -73,12 +77,14 @@ function projectMemberSql(me: string): SQL {
 
 /** The codes of the confidential projects `me` is not on the team of: their documents do not exist for them. */
 function closedProjectsSql(me: string): SQL {
-  return sql`select p.code from projects p where p.confidentiality = 'confidentiel' and not ${projectMemberSql(me)}`;
+  return sql`select p.code from projects p where p.confidentiality = 'confidentiel' and not ${projectMemberSql(me)}
+    and not exists (select 1 from users d where d.id = ${me} and d.keystone_director)`;
 }
 
 /**
- * The confidential projects and, for each, the Codex users on its team (`users`: these people only; null: everyone).
- * A handful of rows: the confidential projects are few, their teams small.
+ * The confidential projects and, for each, the Codex users it is open to (`users`: these people only; null: everyone):
+ * its team, and Keystone's portfolio directors (users.keystone_director). A handful of rows: the confidential projects
+ * are few, their teams small.
  */
 async function confidentialMembers(q: Q, users: readonly string[] | null): Promise<Map<string, Set<string>>> {
   const rows = await q.select({ code: s.projects.code, managerId: s.projects.managerId }).from(s.projects).where(eq(s.projects.confidentiality, 'confidentiel'));
@@ -94,6 +100,8 @@ async function confidentialMembers(q: Q, users: readonly string[] | null): Promi
     ))
     .where(and(inArray(t.projectCode, rows.map((r) => r.code)), users ? among(u.id, users) : undefined));
   team.forEach((m) => { if (wanted(m.userId)) out.get(m.code)?.add(m.userId); });
+  const directors = await q.select({ id: u.id }).from(u).where(and(eq(u.keystoneDirector, true), users ? among(u.id, users) : undefined));
+  for (const d of directors) for (const open of out.values()) open.add(d.id);
   return out;
 }
 
@@ -172,7 +180,7 @@ export async function buildAccessIndex(q: Q, { pending = true, users, docs: scop
   return {
     /**
      * May `userId` see anything of the documents of this project (D-33)? Yes unless Keystone made it confidential and the
-     * person is not on its team (projectMembersSql). Asked about a person outside the scope, it throws (Members).
+     * person is neither on its team (projectMembersSql) nor Keystone's portfolio director. Asked about a person outside the scope, it throws (Members).
      */
     projectOpen: (projectCode: string | null, userId: string): boolean => {
       if (!projectCode || !confidential.has(projectCode)) return true;
@@ -286,7 +294,7 @@ export function readableSql(v: Viewer, circle: SQL = draftingCircleSql(v)): SQL 
 
 /**
  * projectOpenTo as an SQL condition on the row of `documents`, never null (D-33): no project, a project that is not
- * confidential, or one whose team the viewer is on. Every query listing, counting or exporting documents for a person
+ * confidential, or one whose team the viewer is on, or any for Keystone's portfolio director. Every query listing, counting or exporting documents for a person
  * goes through readableSql or draftingCircleSql, which carry it; a query that shortcuts them for a records manager
  * (`seesAll`) puts it in itself.
  */

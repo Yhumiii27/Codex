@@ -79,9 +79,18 @@ export const users = codex.table('users', {
    * `personne_id` of clavis.pub_acces. Set at the first sign-in; never for a system actor.
    */
   clavisPersonId: uuid('clavis_person_id').unique('users_clavis_person_unique'),
+  /**
+   * Keystone's portfolio director (D-33, décision du 30 novembre 2026, règle CF-1 de Keystone): the person holds the
+   * Keystone role `director` in clavis.pub_acces (application keystone, open access). Mirrored, never typed: refreshed
+   * from Clavis on every request of the person (lib/context.ts) and by the scheduled task « keystone » for every user
+   * linked to Clavis (src/server/integrations/clavis/directors.ts). Opens the gate of every confidential project
+   * (lib/access.ts); Codex's own rules still apply after it.
+   */
+  keystoneDirector: boolean('keystone_director').notNull().default(false),
 }, (t) => [
   check('users_matricule_check', sql`${t.matricule} IS NULL OR (${t.matricule} ~ '^EMP-[0-9]{4,}$' AND NOT ${t.isSystem})`),
   check('users_clavis_person_check', sql`${t.clavisPersonId} IS NULL OR NOT ${t.isSystem}`),
+  check('users_keystone_director_check', sql`NOT ${t.keystoneDirector} OR NOT ${t.isSystem}`),
 ]);
 
 // ── Registry of document types (owned by Codex, read by Keystone) ─────────

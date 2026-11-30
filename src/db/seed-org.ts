@@ -28,11 +28,13 @@ export const SITES: [key: string, fr: string, en: string][] = [
 ];
 
 /** Holders of an approval function (HOLDERS) have a role that may approve (seed.ts checks it). */
-export const USERS: { id: string; name: string; role: string; dept?: string; site?: string; title?: Pair; system?: boolean; matricule?: string }[] = [
+// `keystoneDirector`: Keystone's portfolio director in the demonstration (as clavis.pub_acces would say, application
+// keystone, role director): passes the gate of every confidential project (D-33, décision du 30 novembre 2026).
+export const USERS: { id: string; name: string; role: string; dept?: string; site?: string; title?: Pair; system?: boolean; matricule?: string; keystoneDirector?: boolean }[] = [
   { id: 'cbardet', name: 'Claire Bardet', role: 'gestionnaire', dept: 'HSE', site: 'lyon', title: ['Responsable HSE & gestion documentaire', 'HSE & records manager'] },
   { id: 'gcomte', name: 'Gabriel Comte', role: 'validateur', dept: 'QUA', site: 'lyon', title: ['Responsable qualité', 'Quality manager'] },
   { id: 'hcosta', name: 'Hélène Costa', role: 'validateur', dept: 'DIR', site: 'lyon', title: ['Directrice générale', 'Managing director'] },
-  { id: 'mlefebvre', name: 'Marie Lefebvre', role: 'validateur', dept: 'PRJ', site: 'lyon', title: ['Directrice de portefeuille', 'Portfolio director'], matricule: 'EMP-9101' },
+  { id: 'mlefebvre', name: 'Marie Lefebvre', role: 'validateur', dept: 'PRJ', site: 'lyon', title: ['Directrice de portefeuille', 'Portfolio director'], matricule: 'EMP-9101', keystoneDirector: true },
   { id: 'raubert', name: 'Romain Aubert', role: 'validateur', dept: 'PRJ', site: 'le_havre', title: ['Chef de projet', 'Project manager'] },
   { id: 'sperrin', name: 'Sophie Perrin', role: 'validateur', dept: 'PRJ', site: 'lyon', title: ['Cheffe de projet', 'Project manager'] },
   { id: 'cmoreau', name: 'Cédric Moreau', role: 'validateur', dept: 'PRJ', site: 'lyon', title: ['Chef de projet', 'Project manager'] },
@@ -114,12 +116,12 @@ export const PROJECTS: { code: string; name: string; client: string; stage: stri
 ];
 
 /**
- * Team of the confidential demo project, as keystone.pub_equipes_projets publishes it (mirror project_team, D-33): the
- * portfolio director, added by the project lead, and a controls engineer assigned to a task, matched by personnel number.
- * Its manager (yait) is on it as its lead. Nobody else sees its documents, records managers included.
+ * Team of the confidential demo project, as keystone.pub_equipes_projets publishes it (mirror project_team, D-33): a
+ * controls engineer assigned to a task, matched by personnel number. Its manager (yait) is on it as its lead. Nobody else
+ * sees its documents, records managers included, except Keystone's portfolio director (Marie Lefebvre, not on the team:
+ * décision du 30 novembre 2026), Codex's own rules on top.
  */
 export const DEMO_PROJECT_TEAM: { project: string; matricule: string; name: string; origin: 'equipe' | 'affectation'; role?: string }[] = [
-  { project: 'FTU-052', matricule: 'EMP-9101', name: 'Marie Lefebvre', origin: 'equipe', role: 'director' },
   { project: 'FTU-052', matricule: 'EMP-9102', name: 'Camille Morvan', origin: 'affectation' },
 ];
 

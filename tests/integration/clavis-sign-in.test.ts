@@ -95,6 +95,13 @@ describe('sign-in through Clavis', () => {
     // A change in Clavis applies at the next page.
     await db().execute(sql`update clavis.pub_acces set role = 'collaborateur' where application = 'codex'`);
     expect(await getCtx()).toMatchObject({ role: 'collaborateur', seesAll: false });
+    // Keystone's portfolio director (D-33, décision du 30 novembre 2026): read with the role, mirrored at once.
+    expect((await getCtx()).user.keystoneDirector).toBe(false);
+    await db().execute(sql`update clavis.pub_acces set role = 'director' where application = 'keystone'`);
+    expect((await getCtx()).user.keystoneDirector).toBe(true);
+    expect((await db().select().from(s.users).where(eq(s.users.clavisPersonId, PID)))[0].keystoneDirector).toBe(true);
+    await db().execute(sql`update clavis.pub_acces set ouvert = false where application = 'keystone'`);
+    expect((await getCtx()).user.keystoneDirector).toBe(false);
     // Access closed: the refusal page, no Codex page.
     await db().execute(sql`update clavis.pub_acces set ouvert = false where application = 'codex'`);
     await expect(getCtx()).rejects.toThrow('REDIRECT:/auth/refus?motif=acces');

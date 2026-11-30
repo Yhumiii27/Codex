@@ -618,8 +618,20 @@ Règles de lecture :
     (administration, `docs/sauvegarde.md`), et les comptes de la page Vocabulaires des gestionnaires.
   - Les vues `pub_` de Codex publient encore ces documents (lecteurs : Keystone, Vigie, Matrix) : resserrement proposé à
     Matrix, brouillon `docs/demandes/matrix-projets-confidentiels.md` (aucune vue `pub_` dans une migration, M-18).
+- **Directeur de portefeuille** (décision du 30/11/2026 : « oui applique la même règle dans Ingenium et Codex », règle
+  CF-1 de Keystone, Keystone#93) : la personne qui a le rôle Keystone `director` en vigueur dans `clavis.pub_acces`
+  (ligne `application = 'keystone'`, `ouvert`, `director` dans `roles`, sinon `role` ; personne rapprochée par
+  `users.clavis_person_id`) passe la barrière de tout projet confidentiel, de l'équipe ou non. Les règles de Codex
+  s'appliquent ensuite (confidentialité du document, cercle de rédaction, droits) : la plus stricte l'emporte ; elle n'en
+  devient pas membre de l'équipe (un document Confidentiel lui demande toujours département, équipe ou lecture nommée).
+  Miroir `users.keystone_director` (migration `0009_directeur_portefeuille`, jamais saisi) : relu dans Clavis à chaque
+  requête de la personne, avec son rôle Codex (`accessNow`, `src/server/integrations/clavis/auth.ts`), et pour tous les
+  utilisateurs rattachés à Clavis par la tâche « keystone » (`src/server/integrations/clavis/directors.ts`) ; vue
+  illisible : un état, les indicateurs restent. Règle pure `isKeystoneDirector` (`src/server/integrations/clavis/rules.ts`),
+  appliquée par `projectOpenTo` / `projectGateSql` (`src/lib/access.ts`), en mémoire comme en SQL.
 - **Démonstration** : projet `FTU-052` « Fleet Telematics Upgrade », confidentiel, chef de projet Yasmine Aït-Saïd,
-  équipe Marie Lefebvre et Camille Morvan (par matricule) ; Claire Bardet (gestionnaire) ne le voit pas.
+  équipe Camille Morvan (par matricule) ; Marie Lefebvre, directrice de portefeuille de Keystone, le voit sans en être ;
+  Claire Bardet (gestionnaire) ne le voit pas.
 - **Essais** : `tests/integration/confidential-projects.test.ts`, `tests/unit/access.test.ts`,
   `tests/integration/access-sql.test.ts`.
 

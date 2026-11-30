@@ -101,7 +101,9 @@ numéro, sans les trancher à la place de l'utilisateur.
   Un document d'un projet confidentiel n'existe que pour l'équipe (personne Clavis, sinon matricule ; chef de projet
   compris), gestionnaires documentaires compris : règle `projectOpenTo` / `projectGateSql` de `src/lib/access.ts`, avant
   toutes les autres ; toute requête qui contourne `readableSql` / `draftingCircleSql` pour un gestionnaire (`seesAll`)
-  pose `projectGateSql` elle-même.
+  pose `projectGateSql` elle-même. Le directeur de portefeuille de Keystone (rôle `director` dans `clavis.pub_acces`,
+  miroir `users.keystone_director` relu à chaque requête et par la tâche « keystone », décision du 30/11/2026) passe
+  cette barrière pour tout projet confidentiel ; les règles de Codex s'appliquent ensuite.
 - **Non tranché** : fournisseur d'authentification (O-02 ; Entra ID est proposé, pas
   confirmé), liaison avec Keystone par API ou base partagée (O-03, en partie répondue par M-01 : base commune, un
   schéma par outil, la liaison reste une API), organigramme (O-04), arbitrages du registre (O-05).

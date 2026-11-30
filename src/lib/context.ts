@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getDb, schema as s } from '@/db';
@@ -9,7 +9,7 @@ import { translatorFor, type Translate } from '@/i18n';
 import { promoteDue } from './lifecycle';
 import { openProjectCodes } from './access';
 import { schedulerPromotes } from './scheduler-state';
-import { SESSION_COOKIE, roleNow, unseal, type SessionData } from '@/server/integrations/clavis/auth';
+import { SESSION_COOKIE, accessNow, unseal, type SessionData } from '@/server/integrations/clavis/auth';
 import { authMode, clavisConfig } from '@/server/integrations/clavis/rules';
 
 export const COOKIE_LANG = 'codex-lang';
@@ -58,15 +58,22 @@ async function signedInPerson(jar: Awaited<ReturnType<typeof cookies>>, byId: Ma
   const cfg = clavisConfig();
   const session = unseal<SessionData>(cfg.sessionSecret, 'session', jar.get(SESSION_COOKIE)?.value);
   if (!session) redirect('/auth/connexion');
-  let role: SimRole | null;
+  let access: Awaited<ReturnType<typeof accessNow>>;
   try {
-    role = await roleNow(session.pid);
+    access = await accessNow(session.pid);
   } catch {
     redirect('/auth/refus?motif=indisponible');
   }
+  const { role, keystoneDirector } = access;
   if (!role) redirect('/auth/refus?motif=acces');
   const user = [...byId.values()].find((u) => u.clavisPersonId === session.pid && !u.isSystem);
   if (!user) redirect('/auth/connexion');
+  // Keystone's portfolio director (D-33, décision du 30 novembre 2026), read with the role: the mirror follows Clavis at
+  // once, so that the project gate of this very request (lib/access.ts, in memory and in SQL) sees the change.
+  if (user.keystoneDirector !== keystoneDirector) {
+    await (await getDb()).update(s.users).set({ keystoneDirector }).where(eq(s.users.id, user.id));
+    user.keystoneDirector = keystoneDirector;
+  }
   return { user, role };
 }
 
