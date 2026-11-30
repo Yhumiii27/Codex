@@ -75,6 +75,20 @@ export function roleFromAccess(row: Record<string, unknown> | null | undefined):
   return (SIM_ROLES as readonly string[]).includes(row.role) ? (row.role as SimRole) : null;
 }
 
+/** Keystone's role key of the portfolio director (Clavis src/domain/app-roles.ts; Keystone role `director`). */
+export const KEYSTONE_DIRECTOR_ROLE = 'director';
+
+/**
+ * Is the person Keystone's portfolio director, from their row of clavis.pub_acces for the application "keystone"
+ * (D-33, décision du 30 novembre 2026)? The access opens now (`ouvert`) and `director` is a role in force: in `roles`
+ * (every role in force, Clavis DM-1) or the main `role`. Anything else: no (fail closed).
+ */
+export function isKeystoneDirector(row: Record<string, unknown> | null | undefined): boolean {
+  if (!row || row.ouvert !== true) return false;
+  const all = Array.isArray(row.roles) ? row.roles : [];
+  return row.role === KEYSTONE_DIRECTOR_ROLE || all.includes(KEYSTONE_DIRECTOR_ROLE);
+}
+
 /** Identifier of a new Codex user from the e-mail's local part ("claire.bardet"), made unique among `taken`. */
 export function userIdFor(email: string, taken: ReadonlySet<string>): string {
   const base = (email.split('@')[0] ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9._-]/g, '').slice(0, 40) || 'personne';

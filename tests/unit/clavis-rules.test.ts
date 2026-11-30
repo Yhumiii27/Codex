@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seal, unseal } from '@/server/integrations/clavis/auth';
-import { authMode, clavisConfig, clavisConfigProblems, initialsOf, roleFromAccess, safeReturnTo, userIdFor } from '@/server/integrations/clavis/rules';
+import { authMode, clavisConfig, clavisConfigProblems, initialsOf, isKeystoneDirector, roleFromAccess, safeReturnTo, userIdFor } from '@/server/integrations/clavis/rules';
 
 // Sign-in through Clavis (src/server/integrations/clavis/rules.ts): configuration, role read in clavis.pub_acces, new user identifiers.
 
@@ -53,5 +53,19 @@ describe('sealed cookies', () => {
     expect(unseal('j'.repeat(32), 'session', v)).toBeNull();
     expect(unseal('k'.repeat(32), 'session', v, (exp + 1) * 1000)).toBeNull();
     expect(unseal('k'.repeat(32), 'session', `${v.slice(0, -2)}AA`)).toBeNull();
+  });
+});
+
+describe('Keystone’s portfolio director, read in clavis.pub_acces (D-33, décision du 30 novembre 2026)', () => {
+  it('the role director in force, in `roles` or as the main `role`, on an open access', () => {
+    expect(isKeystoneDirector({ ouvert: true, role: 'director', roles: ['director'] })).toBe(true);
+    expect(isKeystoneDirector({ ouvert: true, role: 'director' })).toBe(true);
+    expect(isKeystoneDirector({ ouvert: true, role: 'pm', roles: ['director', 'pm'] })).toBe(true);
+  });
+  it('anything else is not (fail closed)', () => {
+    expect(isKeystoneDirector(null)).toBe(false);
+    expect(isKeystoneDirector({ ouvert: false, role: 'director', roles: ['director'] })).toBe(false);
+    expect(isKeystoneDirector({ ouvert: true, role: 'member', roles: ['member'] })).toBe(false);
+    expect(isKeystoneDirector({ ouvert: true, role: 'rd_director' })).toBe(false);
   });
 });
