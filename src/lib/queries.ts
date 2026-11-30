@@ -750,6 +750,9 @@ export async function listRevisions(ctx: Ctx, docId: string) {
       statusLabel: labelOf(ctx.tr, STATUS_LABEL, r.status),
       tagClass: TAGCLS[r.status] ?? 'tag tag-neutral',
       modifier: r.modifierId ? ctx.userName(r.modifierId) : null,
+      /** Holder of the modification of an open revision (O-12) and since when, Paris time; shown to the drafting circle only. */
+      holder: r.holderId ? ctx.userName(r.holderId) : null,
+      heldSinceF: r.heldSince ? fmtDateTime(parisStamp(r.heldSince), ctx.lang) : '',
       changeRefs: [...new Set([...(r.changeRef ? [r.changeRef] : []), ...carried.filter((c) => c.revisionId === r.id).map((c) => c.ref)])],
       effectiveF: fmtDate(r.effectiveAt, ctx.lang),
       approvedF: fmtDate(r.approvedAt, ctx.lang),
@@ -1333,6 +1336,8 @@ export async function actionsAmong(ctx: Ctx, docs: DocView[], workflows: Workflo
   for (const r of open) {
     const d = docBy.get(r.docId);
     if (!d || r.status !== 'draft' || lockOf(d) || !mayWorkOnDraft(ctx, d, ix)) continue;
+    // A modification someone else holds is theirs to upload and send (O-12); one nobody holds may be taken.
+    if (r.holderId && r.holderId !== me) continue;
     if (!ctx.can('upload') && !(ctx.can('edit') && withVersions.has(r.id))) continue;
     // A draft revision with a circuit was sent back by it, rejected or recalled: the last one names who ended it, why,
     // and who drafted it (its first step).

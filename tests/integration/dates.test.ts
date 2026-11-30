@@ -239,7 +239,8 @@ describe('requestValidation: the revision takes effect before the document expir
 describe('requestValidation: a document not issued yet is issued by this revision, and expires and is reviewed after', () => {
   const COR = 'COR-QUA-0001'; // no approval step: in force as soon as requested, by someone who may publish
   async function drafted(dates: { expiresAt?: string; reviewDueAt?: string }) {
-    await addDoc(db(), { id: COR, typeCode: 'COR', revisions: [{ letter: 'A', status: 'draft', versions: ['owner'] }] });
+    // The records manager, who may publish, holds the modification (O-12, D-34): only its holder requests approval.
+    await addDoc(db(), { id: COR, typeCode: 'COR', revisions: [{ letter: 'A', status: 'draft', holderId: 'manager', versions: ['owner'] }] });
     if (Object.keys(dates).length) await db().update(s.documents).set(dates).where(eq(s.documents.id, COR));
   }
   const request = async (effectiveAt: string | null) => {

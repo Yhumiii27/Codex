@@ -1,0 +1,2 @@
+ALTER TABLE "codex"."users" ADD COLUMN "keystone_director" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "codex"."users" ADD CONSTRAINT "users_keystone_director_check" CHECK (NOT "codex"."users"."keystone_director" OR NOT "codex"."users"."is_system");

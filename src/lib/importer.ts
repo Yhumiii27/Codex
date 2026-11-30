@@ -617,6 +617,8 @@ export async function importDocument(raw: unknown, file: ImportFile | null, o: {
       approvedAt: revStatus === 'draft' ? null : revStatus === 'in_force' ? inForceAt : today,
       effectiveAt: revStatus === 'approved' ? inForceAt : null,
       inForceAt: revStatus === 'in_force' ? inForceAt : null,
+      // A draft taken over is held by its owner (O-12), who files its next working version and requests its approval.
+      ...(revStatus === 'draft' ? { holderId: v.ownerId, heldSince: new Date().toISOString() } : {}),
     }).returning();
     const stored = staged;
     // A revision that has been approved is represented by its last working version, even without a file (as in the seed);

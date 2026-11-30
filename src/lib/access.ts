@@ -589,10 +589,11 @@ export const CONSULT_ACTIONS = ['consult', 'view'] as const;
 
 /**
  * Journal actions that only ever concern one revision (working versions, circuits, their recall and their comments,
- * entry into force, files, a change grafted onto the revision being drafted, the approval record issued for it, and
+ * entry into force, files, a change grafted onto the revision being drafted, the approval record issued for it, the
+ * modification taken, released or abandoned (O-12), and
  * consultations: a record opened is tied to the revision in force, else the last superseded, else the latest).
  */
-const REVISION_ACTIONS = new Set(['upload', 'working', 'import', 'reclass', 'request', 'approve', 'sign', 'reject', 'recall', 'delegate', 'reassign', 'comment', 'in_force', 'download', 'graft', 'visa', ...CONSULT_ACTIONS]);
+const REVISION_ACTIONS = new Set(['upload', 'working', 'import', 'reclass', 'request', 'approve', 'sign', 'reject', 'recall', 'delegate', 'reassign', 'comment', 'in_force', 'download', 'graft', 'visa', 'mod_take', 'mod_release', 'mod_force', 'mod_cancel', ...CONSULT_ACTIONS]);
 
 /**
  * Journal entries outside the drafting circle (D-14). An entry about a revision records it (audit_log.revision_id) and

@@ -182,7 +182,7 @@ export async function putInForce(tx: Tx, rev: RevRow, date: string) {
  * Today only an accepted withdrawal cancels revisions, after making the document obsolete: a change can then never apply.
  */
 export async function cancelOpenRevisions(tx: Tx, docId: string): Promise<ModifierSwap | null> {
-  await tx.update(s.revisions).set({ status: 'cancelled' }).where(and(eq(s.revisions.docId, docId), inArray(s.revisions.status, ['draft', 'in_review', 'approved'])));
+  await tx.update(s.revisions).set({ status: 'cancelled', holderId: null, heldSince: null }).where(and(eq(s.revisions.docId, docId), inArray(s.revisions.status, ['draft', 'in_review', 'approved'])));
   await refreshHeadline(tx, docId);
   return applyPendingDecision(tx, docId);
 }
@@ -190,7 +190,8 @@ export async function cancelOpenRevisions(tx: Tx, docId: string): Promise<Modifi
 /** Final approval of a revision still in review: in force now, or on its effective date. False when it is no longer in review. */
 export async function approveRevision(tx: Tx, revId: number): Promise<boolean> {
   const today = todayIso();
-  const [rev] = await tx.update(s.revisions).set({ status: 'approved', approvedAt: today }).where(and(eq(s.revisions.id, revId), eq(s.revisions.status, 'in_review'))).returning();
+  // The modification ends with the approval: its holder releases it (O-12).
+  const [rev] = await tx.update(s.revisions).set({ status: 'approved', approvedAt: today, holderId: null, heldSince: null }).where(and(eq(s.revisions.id, revId), eq(s.revisions.status, 'in_review'))).returning();
   if (!rev) return false;
   if (!rev.effectiveAt || rev.effectiveAt <= today) await putInForce(tx, rev, today);
   else await refreshHeadline(tx, rev.docId);
@@ -255,12 +256,18 @@ export async function catchUpEffectiveDates(tx: Tx, docId: string) {
   await tx.update(s.revisions).set({ effectiveAt: today }).where(and(eq(s.revisions.docId, docId), eq(s.revisions.status, 'approved'), lt(s.revisions.effectiveAt, today)));
 }
 
-/** Opens the next revision letter as a draft (after an accepted ECO). */
+/**
+ * Opens the next revision letter as a draft (after an accepted ECO). Its author designated by the ECO holds the
+ * modification (O-12, O-12-eco: the ECO wins over the owner); without one, nobody holds it until someone takes it.
+ */
 export async function openRevision(tx: Tx, docId: string, opts: { modifierId?: string | null; changeRef?: string | null }) {
   const revs = await tx.select().from(s.revisions).where(eq(s.revisions.docId, docId)).orderBy(asc(s.revisions.id));
   const last = revs.at(-1);
   const letter = nextLetter(last?.letter);
-  const [rev] = await tx.insert(s.revisions).values({ docId, letter, status: 'draft', createdAt: todayIso(), modifierId: opts.modifierId ?? null, changeRef: opts.changeRef ?? null }).returning();
+  const holderId = opts.modifierId ?? null;
+  const [rev] = await tx.insert(s.revisions).values({
+    docId, letter, status: 'draft', createdAt: todayIso(), modifierId: holderId, changeRef: opts.changeRef ?? null, holderId, heldSince: holderId ? new Date().toISOString() : null,
+  }).returning();
   await refreshHeadline(tx, docId);
   return rev;
 }

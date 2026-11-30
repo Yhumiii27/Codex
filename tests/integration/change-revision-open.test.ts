@@ -8,7 +8,7 @@ import { getCtx } from '@/lib/context';
 import { applyChangeDecision, applyPendingDecision, approveRevision, cancelOpenRevisions, promoteDue } from '@/lib/lifecycle';
 import { acceptedWaitL, decisionWaitL, listAudit, listChangeRequests, listRevisions } from '@/lib/queries';
 import { submitChange } from '@/server/integrations/vigie';
-import { addDoc, addWorkflow, baseOf, fixClock, getChange, getDoc, getRevision, journalOf, revisionStatuses, setClock, setupDb, type DocSpec } from '../support/db';
+import { addDoc, addWorkflow, baseOf, fixClock, holdBy, getChange, getDoc, getRevision, journalOf, revisionStatuses, setClock, setupDb, type DocSpec } from '../support/db';
 import type { Person } from '../support/fixtures';
 import { actAs } from '../support/session';
 import { translatorFor } from '@/i18n';
@@ -119,6 +119,7 @@ describe('waiting: the change opens the next revision once B is in force or canc
   it('at once when B goes through a circuit without approval', async () => {
     await withOpen('draft', { typeCode: 'COR' });
     const id = await waiting();
+    await holdBy(db(), ID, 'manager');
     actAs('manager');
     expect((await requestValidation(ID, null, await baseOf(db(), ID))).ok).toBe(true);
     expect(await revisionStatuses(db(), ID)).toEqual({ A: 'superseded', B: 'in_force', C: 'draft' });
@@ -297,14 +298,18 @@ describe('change accepted while a revision is open on a locked document (D-26, D
 });
 
 describe('change request while a revision is open (D-26)', () => {
-  it('is accepted, and the simulated acceptance says that it waits for the revision in progress', async () => {
+  // O-12 (30 November 2026): no other change request opens from Codex while a modification is in progress; one Vigie
+  // received elsewhere (Keystone) still waits for the revision in progress or is grafted onto it.
+  it('is refused from Codex; one received by Vigie elsewhere is accepted and waits for the revision in progress', async () => {
     await withOpen('draft');
     actAs('writer2');
-    expect(await requestChange(ID, 'modification', 'r', '')).toEqual({ ok: true, message: `${tr('Request sent to Vigie')} : ECR-2026-001` });
-    expect(await getChange(db(), 'ECR-2026-001')).toMatchObject({ kind: 'modification', status: 'submitted', requesterId: 'writer2' });
+    const refused = await requestChange(ID, 'modification', 'r', '');
+    expect(refused).toMatchObject({ ok: false });
+    expect(await db().select().from(s.changeRequests)).toEqual([]);
+    const id = await ask();
     actAs('manager');
-    expect(await simulateVigieDecision('ECR-2026-001', true, null)).toEqual({ ok: true, message: `${tr('Vigie decision accepted, pending application')} : ${tr('it will open the next revision upon entry into force of revision')} B.` });
-    expect((await getChange(db(), 'ECR-2026-001')).status).toBe('accepted');
+    expect(await simulateVigieDecision(id, true, null)).toEqual({ ok: true, message: `${tr('Vigie decision accepted, pending application')} : ${tr('it will open the next revision upon entry into force of revision')} B.` });
+    expect((await getChange(db(), id)).status).toBe('accepted');
   });
 
   it('names the revision in progress, then the lock, when both hold the acceptance', async () => {

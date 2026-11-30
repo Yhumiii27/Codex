@@ -100,12 +100,15 @@ const DIALOGS: { name: string; path: string; button: (tr: Translate) => string |
   { name: 'Notes de conception', path: '/', button: (tr) => tr('Design notes') },
   { name: 'Simuler un utilisateur', path: '/', button: () => /Claire Bardet/ },
   { name: 'Modifier les métadonnées', path: '/documents/PRO-QUA-0001', button: (tr) => tr('Edit metadata') },
-  { name: 'Demander une modification', path: '/documents/PRO-HSE-0001', button: (tr) => tr('Request a change') },
+  // A change is asked of a document without a modification in progress (O-12, D-34): REG-HSE-0001, in force.
+  { name: 'Demander une modification', path: '/documents/REG-HSE-0001', button: (tr) => tr('Request a change') },
   { name: 'Demander le retrait', path: '/documents/PRO-HSE-0001', button: (tr) => tr('Request withdrawal') },
   { name: 'Lecteurs désignés', path: '/documents/RHF-RHU-0001', button: (tr) => tr('Named readers') },
   { name: 'Lier un document', path: '/documents/PRO-QUA-0001', button: (tr) => tr('Link a document') },
-  { name: 'Nouvelle version de travail', path: '/documents/VAR-HLT-026-001', button: (tr) => tr('New working version') },
-  { name: 'Demander la validation', path: '/documents/VAR-HLT-026-001', button: (tr) => tr('Request approval#action') },
+  // Only the holder of the modification uploads and requests approval (O-12, D-34): Claire Bardet holds revision C of PRO-HSE-0001.
+  { name: 'Nouvelle version de travail', path: '/documents/PRO-HSE-0001', button: (tr) => tr('New working version') },
+  { name: 'Demander la validation', path: '/documents/PRO-HSE-0001', button: (tr) => tr('Request approval#action') },
+  { name: 'Libérer la modification', path: '/documents/PRO-HSE-0001', button: (tr) => tr('Release the modification') },
   { name: 'Comparer', path: '/documents/VAR-HLT-026-001?tab=versions', button: (tr) => tr('Compare') },
   { name: 'Rejeter', path: '/validations', button: (tr) => tr('Reject') },
   { name: 'Déléguer', path: '/validations', button: (tr) => tr('Delegate') },

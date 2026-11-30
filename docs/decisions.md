@@ -624,7 +624,7 @@ Règles de lecture :
   `users.clavis_person_id`) passe la barrière de tout projet confidentiel, de l'équipe ou non. Les règles de Codex
   s'appliquent ensuite (confidentialité du document, cercle de rédaction, droits) : la plus stricte l'emporte ; elle n'en
   devient pas membre de l'équipe (un document Confidentiel lui demande toujours département, équipe ou lecture nommée).
-  Miroir `users.keystone_director` (migration `0008_directeur_portefeuille`, jamais saisi) : relu dans Clavis à chaque
+  Miroir `users.keystone_director` (migration `0009_directeur_portefeuille`, jamais saisi) : relu dans Clavis à chaque
   requête de la personne, avec son rôle Codex (`accessNow`, `src/server/integrations/clavis/auth.ts`), et pour tous les
   utilisateurs rattachés à Clavis par la tâche « keystone » (`src/server/integrations/clavis/directors.ts`) ; vue
   illisible : un état, les indicateurs restent. Règle pure `isKeystoneDirector` (`src/server/integrations/clavis/rules.ts`),
@@ -634,6 +634,59 @@ Règles de lecture :
   Claire Bardet (gestionnaire) ne le voit pas.
 - **Essais** : `tests/integration/confidential-projects.test.ts`, `tests/unit/access.test.ts`,
   `tests/integration/access-sql.test.ts`.
+
+### D-34 — Modification tenue par une seule personne, une seule modification à la fois (O-12)
+- **Date** : 30 novembre 2026 (question O-12 posée le 27 novembre, réponse « autre » sur la page « Suivi Atrium » ;
+  O-12-delai et O-12-eco répondues « défaut »).
+- **Décision du propriétaire** (citation exacte) : « La personne qui modifie un document doit bloquer la modification par
+  d'autres personnes et une autre demande de modification ne peut être ouverte sur un même document si une modification
+  est déjà en cours. Si plusieurs personnes doivent travailler sur le document à modifier alors ils se partageront le
+  document dans un OneDrive que l'on ne gère pas pour travailler à plusieurs sur le document. Seule la personne qui est
+  "propriétaire de la modification" pourra remettre le fichier en base et lancer le workflow de validation. »
+- **O-12-delai (défaut)** : aucune durée ; une modification ne tombe jamais d'elle-même, seule une libération la rend.
+- **O-12-eco (défaut)** : l'ECO l'emporte ; le modificateur désigné par Vigie tient la révision que son ECO ouvre.
+- **Mise en œuvre** :
+  - la modification en cours est la révision ouverte du document ; **une seule par document**, garantie par la base
+    (index unique `revisions_one_open`) ; son **titulaire** est `revisions.holder_id` (depuis `held_since`),
+    contraintes `revisions_holder_open` (seule une révision en rédaction ou en validation en a un) et
+    `revisions_holder_since` (migration `0008_verrou_modification`, qui donne aux révisions déjà ouvertes leur
+    modificateur désigné, sinon le propriétaire du document) ;
+  - **qui la tient** : le créateur du document pour sa révision A, le modificateur désigné par l'ECO pour la révision
+    qu'il ouvre, le propriétaire pour un brouillon repris (`/api/import`) ; elle suit le modificateur lors d'un transfert
+    des responsabilités (`lib/transfer.ts`) ;
+  - **seul le titulaire** dépose une version de travail, en restaure une et demande la validation — ni le propriétaire,
+    ni les gestionnaires documentaires : le refus nomme le titulaire et la date (`src/lib/modification.ts`,
+    `holdIssue`) ; « Mes actions » ne propose plus le brouillon aux autres membres du cercle ;
+  - **une autre demande de modification est refusée** tant qu'une révision est ouverte (« Une modification est déjà en
+    cours sur ce document »), titulaire nommé au seul cercle de rédaction (D-14). La demande de retrait reste possible.
+    La greffe (D-26) ne vaut plus que pour une modification acceptée par Vigie hors de Codex ;
+  - **fin de la modification** : à l'approbation (le titulaire est effacé), à l'annulation de la révision, par son
+    titulaire (« Libérer », motif facultatif) ou de force par un gestionnaire documentaire (« Forcer la libération »,
+    motif obligatoire) ; une modification libérée est **prise** par un membre du cercle de rédaction qui peut déposer
+    (« Prendre la modification ») ; « Abandonner la modification » annule la révision en rédaction (titulaire ou
+    gestionnaire, motif obligatoire, jamais la première révision d'un document ; ses versions de travail restent
+    conservées, D-12). Chaque geste est journalisé sur la révision (`mod_take`, `mod_release`, `mod_force`,
+    `mod_cancel`) ;
+  - **travail à plusieurs** : hors de Codex, dans un OneDrive que Codex ne gère pas ; le bandeau de la fiche le rappelle,
+    et seul le titulaire remet le fichier en base.
+- **Essais** : `tests/integration/modification-lock.test.ts`.
+
+### D-35 — Conservation légale par type de document (DPE-1) ; chiffrement au repos du dossier du personnel (DPE-2)
+- **Date** : 30 novembre 2026.
+- **Décision du propriétaire** (DPE-1, citation exacte) : « Fais un inventaire des documents et applique la durée de
+  conservation légale pour chacun d'entre eux. »
+- **Mise en œuvre** : inventaire des 70 types du registre et des 11 catégories du dossier du personnel dans
+  `docs/conservation-legale.md` (nature du fondement, durée légale, point de départ, texte, règle de Codex, statut).
+  Le fondement de chaque type commence par sa nature (« Durée légale : … » ou « Aucune durée légale … ») dans
+  `src/db/registry.ts`, appliqué par `npm run registry:apply` ; une seule règle change : `MNT` « fin de vie de
+  l'équipement + 5 ans » (C. trav. D4711-3). Chaque catégorie de `src/lib/records.ts` porte son fondement (`basis`).
+  Aucune durée n'est raccourcie ; aucune référence n'est inventée : 9 types et 9 catégories restent **à confirmer par
+  le juriste** (et le DPO pour le dossier du personnel). Répond en partie à O-07.
+- **DPE-2 (défaut)** : chiffrer au repos les fichiers du dossier du personnel (type `DPE`), clé posée par la DSI sur le
+  serveur, les autres documents restant en clair sur le disque protégé. **Décidé, non construit** : le chiffrement touche
+  le stockage, le service des fichiers par plages, le contrôle d'intégrité et la sauvegarde des fichiers ; il fera
+  l'objet d'un lot à part.
+- **Essais** : `tests/unit/legal-retention.test.ts`.
 
 ## Questions posées restées sans réponse directe
 
@@ -864,11 +917,8 @@ Ces choix sont appliqués dans le code, mais l'utilisateur ne les a pas confirm�
   - un formulaire sans version (page ouverte avant cette règle) est refusé de la même façon, sans nommer personne ;
     un formulaire sur l'ancien ID d'un document reclassé entre-temps reçoit ce refus plutôt que « Document
     introuvable », pour qui pouvait encore modifier le document ;
-  - **proposé, non appliqué, à confirmer** : la réservation d'une révision en brouillon (« Réserver » et « Libérer »
-    sur la fiche, libération forcée par un gestionnaire documentaire, dépôt refusé à toute autre personne que celle
-    qui l'a réservée, mention « Réservé par … »). Elle change la façon de travailler du cercle de rédaction
-    (propriétaire, modificateur désigné, gestionnaires) : elle attend l'accord de l'utilisateur, posée comme
-    question O-12 le 27 novembre 2026 (options, durée, cas de l'ECO).
+  - **décidé le 30 novembre 2026 (O-12, D-34)** : la modification d'un document est tenue par une seule personne, seule
+    à déposer et à demander la validation ; une seule modification à la fois par document.
 - **Listes filtrées et paginées par la base** (12 octobre ; point 50 de `docs/reste-a-faire.md`) :
   - la recherche, son export, l'explorateur et l'onglet Journal donnent exactement ce que donnait la version en
     mémoire, gardée comme référence des tests, jusque dans les cas limites : une marque d'ordre d'octet en tête d'un
@@ -1884,12 +1934,12 @@ Fiches d'aide à la décision (état du code, options, effort, ce qui deviendrai
 | O-04 | **Organigramme** : sociétés, sites, départements. | utilisateur | `src/db/seed-org.ts` (valeurs provisoires) |
 | O-05 | **Registre des types** : les 9 questions ouvertes et les choix de fusion à valider. | utilisateur | `docs/registre-points-ouverts.md` (seule liste qui fait foi) |
 | O-06 | **Matrice type → circuit et titulaires des fonctions** : ce sont des valeurs de démonstration. | utilisateur | `src/db/registry.ts` (`circuit`), `src/db/seed-org.ts` (`FUNCTIONS`, `HOLDERS`) |
-| O-07 | **Durées de conservation par type** : proposées selon les règles d'usage, non validées une à une. | utilisateur | `src/db/registry.ts` (`retention`) ; points 3 et 6 de `docs/registre-points-ouverts.md` |
+| O-07 | **Durées de conservation par type** : proposées selon les règles d'usage, non validées une à une. En partie répondue le 30 novembre 2026 (DPE-1, D-35) : durée légale appliquée à chaque type, 9 types à confirmer par le juriste (`docs/conservation-legale.md`). | utilisateur | `src/db/registry.ts` (`retention`) ; points 3 et 6 de `docs/registre-points-ouverts.md` |
 | O-08 | **Types qui admettent « Public »** : aujourd'hui POL, REG, DTF, PUB et COL. Le registre n'a pas de type « communication », alors que c'est l'exemple donné par l'utilisateur. | utilisateur | `src/db/registry.ts` (`confAllowed`) |
 | O-09 | **Propositions de l'assistant à confirmer** : voir « Choix de l'assistant non validés explicitement ». | utilisateur | ce fichier ; `docs/modele-cible.md` §3-4 |
 | O-10 | **ECR/ECO** : quelles étapes, dans un module à créer dans Vigie ? Comment accepter les demandes nées dans Keystone, que le webhook de Codex refuse aujourd'hui ? Faut-il faire pointer vers Vigie le module ECO de Keystone ? | utilisateur (décision) ; dépôts Vigie et Keystone | D-16, D-18 ; `src/server/integrations/vigie/` |
 | O-11 | **Migration** : quels volumes et quels emplacements reprendre, pour l'outil séparé ? | utilisateur | D-21 ; `docs/api.md` (`POST /api/import`) |
-| O-12 | **Réservation d'un brouillon** (point 20, CX-020 ; posée le 27 novembre 2026) : faut-il qu'une personne du cercle de rédaction puisse **réserver** la révision en brouillon d'un document (« Réserver » / « Libérer » sur la fiche, mention « Réservé par … depuis … »), de sorte que **seule elle** puisse y déposer une version de travail tant qu'elle la tient ? Options : **(a) non**, garder la seule détection optimiste en place depuis le 12 octobre (un dépôt fait depuis une vue périmée est refusé, les deux versions restent conservées, D-12) ; **(b) oui, réservation exclusive** : dépôt refusé à toute autre personne, libération par le titulaire, à la demande d'approbation ou de force par un gestionnaire documentaire (motif obligatoire, journalisée) ; **(c) oui, réservation indicative** : la mention s'affiche et prévient, sans refuser le dépôt. Pour (b) et (c), à préciser : durée au-delà de laquelle une réservation tombe d'elle-même (proposition : aucune, libération forcée seulement), et si le modificateur désigné par un ECO peut être écarté par une réservation du propriétaire (proposition : non, l'ECO l'emporte). Sans réponse, rien n'est construit : (b) change la façon de travailler du cercle de rédaction (propriétaire, modificateur désigné, gestionnaires). | utilisateur | « Modifications simultanées » ci-dessus ; `docs/modele-cible.md` §4 et §7 ; `src/lib/concurrency.ts` |
+| O-12 | **Répondue le 30 novembre 2026 (D-34)** : modification tenue par une seule personne, une seule modification à la fois, travail à plusieurs hors de Codex (OneDrive non géré). | utilisateur | D-34 ; `src/lib/modification.ts` |
 
 ### Travaux en attente (pas des questions)
 

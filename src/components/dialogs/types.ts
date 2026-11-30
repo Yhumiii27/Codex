@@ -155,6 +155,12 @@ export type DialogSpec =
    */
   | { kind: 'graft'; requestId: string; ecoRef: string; docId: string; title: string; letter: string; reason: string; author: string; vigieModifier?: string }
   /**
+   * The modification in progress of `docId` (O-12, lib/modification.ts): `take` it while nobody holds it, `release` it
+   * as its holder (reason optional), `force` its release as a records manager (reason required), or `cancel` the
+   * revision being drafted (reason required). `holder`, `since`: who holds it and since when, when someone does.
+   */
+  | { kind: 'modification'; action: 'take' | 'release' | 'force' | 'cancel'; docId: string; title: string; letter: string; holder?: string; since?: string }
+  /**
    * Record the periodic review of the revision in force (lib/actions.ts recordReview): `reviewDueAt`, the date it was
    * due; `months`, the type's periodicity that sets the next date when none is entered; `minDate`, the earliest one
    * (tomorrow, Paris time).
