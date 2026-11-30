@@ -12,6 +12,11 @@ confidentiel selon la catégorie. Le titre est neutre mais porte le matricule du
 EMP-0042 — 2026-11 »). Un enregistrement peut être **détruit** par Cursus : sa ligne de `codex.documents` disparaît, une
 trace sans contenu reste dans `codex.destroyed_documents`.
 
+Depuis le 30 novembre 2026 (D-36), la catégorie `opco` (pièce de dossier OPCO) ne concerne aucune personne : pas de
+matricule, ni dans le titre ni dans `subject_matricule`. Elle reste du type `DPE` : le filtre ci-dessous l'exclut avec
+les autres enregistrements, sans rien de plus à demander ; dans la publication propre du point 3, son
+`subject_matricule` serait vide.
+
 ## Ce que les vues `pub_` exposeraient aujourd'hui
 
 | Vue | Très confidentiel | Confidentiel (`DPE`) |

@@ -83,6 +83,7 @@ const MESSAGES: Record<string, string> = {
   record_department: 'Département fixé : RHU (dossier du personnel).',
   category_required: 'Catégorie de l’enregistrement obligatoire (absence, identity, vaccination, training_certificate, authorisation, travel, expense, expense_health, personal_vehicle, opco, interview_report).',
   invalid_matricule: 'Matricule attendu : EMP-0042, ou I… / E… pour une personne sur site.',
+  record_no_subject: 'Cette catégorie ne concerne aucune personne (dossier OPCO) : subjectMatricule refusé.',
   file_required: 'Fichier obligatoire pour un enregistrement.',
 };
 
@@ -379,7 +380,8 @@ const DEPOSIT_REFUSED = ['legacyRef', 'status', 'revision', 'inForceAt', 'issued
  * given by Codex ID or by matricule (the person's number shared by the tools of the group, users.matricule).
  */
 /** What a deposit of a record of the personnel file adds to the document (lib/records.ts). */
-type RecordDeposit = { category: RecordCategory; subjectMatricule: string };
+/** `subjectMatricule` null: a record of the organisation tied to nobody (category `subject: 'none'`, OPCO file, D-36). */
+type RecordDeposit = { category: RecordCategory; subjectMatricule: string | null };
 
 /** Fields only a record takes, filed by Cursus with its own credentials. */
 const RECORD_FIELDS = ['category', 'subjectMatricule'] as const;
@@ -435,12 +437,15 @@ function depositMeta(raw: unknown, refs: Refs, app: DepositApp = null): { meta: 
   if (given('department') && dept !== RECORD_DEPARTMENT) issue('department', 'record_department');
   if (category && given('conf') && raw.conf !== category.conf) issue('conf', 'record_conf');
   const subject = typeof raw.subjectMatricule === 'string' ? raw.subjectMatricule.trim() : '';
-  if (!subject) issue('subjectMatricule', given('subjectMatricule') ? 'invalid_type' : 'required');
+  // A record of the organisation (OPCO file, D-36) names nobody: a matricule would file it as a person's record.
+  if (category?.subject === 'none') { if (given('subjectMatricule')) issue('subjectMatricule', 'record_no_subject'); }
+  else if (!subject) issue('subjectMatricule', given('subjectMatricule') ? 'invalid_type' : 'required');
   else if (!SUBJECT_MATRICULE_RE.test(subject)) issue('subjectMatricule', 'invalid_matricule');
   const out: Record<string, unknown> = { ...meta, typeCode: RECORD_TYPE, department: RECORD_DEPARTMENT, ownerId: CURSUS_ACTOR, status: 'in_force' };
   for (const k of ['ownerMatricule', 'category', 'subjectMatricule', 'readers', 'processOwnerId']) delete out[k];
   if (category) Object.assign(out, { conf: category.conf, subtype: category.label.fr });
-  return { meta: out, issues, legalHold, record: category && subject ? { category, subjectMatricule: subject } : null };
+  const record = !category ? null : category.subject === 'none' ? { category, subjectMatricule: null } : subject ? { category, subjectMatricule: subject } : null;
+  return { meta: out, issues, legalHold, record };
 }
 
 /**

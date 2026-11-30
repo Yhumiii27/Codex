@@ -9,6 +9,7 @@ import { GET as FILE, HEAD as FILE_HEAD } from '@/app/api/documents/[id]/file/ro
 import { FILES_DIR, schema as s } from '@/db';
 import { readableSql, type Viewer } from '@/lib/access';
 import { resetRateLimits } from '@/lib/ratelimit';
+import { PERSONLESS_SUBTYPES } from '@/lib/records';
 import { signRequest, routeSigned } from '@/lib/server-auth';
 import { fixClock, setupDb } from '../support/db';
 
@@ -138,6 +139,35 @@ describe('POST /api/documents with Cursus\'s token: a record of the personnel fi
     vi.stubEnv('CODEX_CURSUS_SECRET', CURSUS_SECRET);
     expect((await deposit({ ...META, sourceRef: 'cursus:piece/2' })).body).toMatchObject({ error: 'unauthorized', reason: 'signature_missing' });
     expect((await deposit({ ...META, sourceRef: 'cursus:piece/2' }, CURSUS, PDF, CURSUS_SECRET)).status).toBe(201);
+  });
+});
+
+describe('a record of the organisation tied to nobody: the OPCO file (CU-037-Q1, D-36)', () => {
+  const OPCO = { sourceRef: 'cursus:piece/501', title: 'Pièce de dossier OPCO — dossier 12 — 2026-11', category: 'opco', expiresAt: '2037-12-31', sha256: sha(PDF) };
+
+  it('files an OPCO piece without matricule, confidential, kept until the date Cursus computes', async () => {
+    const res = await deposit(OPCO);
+    expect(res.status).toBe(201);
+    const [d] = await db().select().from(s.documents);
+    expect(d).toMatchObject({
+      typeCode: 'DPE', department: 'RHU', ownerId: 'cursus', conf: 'confidentiel', subtype: 'Pièce de dossier OPCO', subjectMatricule: null,
+      status: 'in_force', retentionYears: 0, retentionTrigger: 'expiry', expiresAt: '2037-12-31',
+    });
+    // Read back and destroyed like any record of Cursus.
+    expect((await readFile(d.id)).status).toBe(200);
+    expect((await destroy(d.id, { reason: 'conservation' })).body).toMatchObject({ destroyed: true, reason: 'conservation' });
+  });
+
+  it('refuses a matricule on it, while every other category still needs one', async () => {
+    expect(codes((await deposit({ ...OPCO, subjectMatricule: 'EMP-0042' })).body)).toContain('subjectMatricule:record_no_subject');
+    expect(codes((await deposit({ ...META, subjectMatricule: undefined })).body)).toContain('subjectMatricule:required');
+    expect(await db().select().from(s.documents)).toEqual([]);
+  });
+
+  it('is never a person\'s record in the database either', async () => {
+    const { body } = await deposit(OPCO);
+    await expect(db().update(s.documents).set({ subjectMatricule: 'EMP-0042' }).where(eq(s.documents.id, body.id))).rejects.toThrow();
+    expect(PERSONLESS_SUBTYPES).toEqual(['Pièce de dossier OPCO']);
   });
 });
 

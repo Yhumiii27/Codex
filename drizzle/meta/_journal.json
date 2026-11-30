@@ -71,6 +71,13 @@
       "when": 1796036190449,
       "tag": "0009_directeur_portefeuille",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796037112843,
+      "tag": "0010_opco_sans_personne",
+      "breakpoints": true
     }
   ]
 }
