@@ -57,13 +57,6 @@
       "when": 1795788157356,
       "tag": "0007_projets_confidentiels",
       "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1796033629531,
-      "tag": "0008_directeur_portefeuille",
-      "breakpoints": true
     }
   ]
 }
