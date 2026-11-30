@@ -71,8 +71,8 @@ describe('npm run db:migrate', () => {
     const last = code[code.length - 1];
     const db = await openDb(path.join(DATA, 'pglite'));
     await db.$client.exec(`insert into users (id, name, initials, role) values ('p1', 'P', 'P', 'collaborateur'), ('codex', 'Codex', 'CX', 'collaborateur')`);
-    // The last migration, 0008_opco_sans_personne, undone: its constraint.
-    expect(last.tag).toBe('0008_opco_sans_personne');
+    // The last migration, 0010_opco_sans_personne, undone: its constraint.
+    expect(last.tag).toBe('0010_opco_sans_personne');
     await db.$client.exec(`delete from codex.__drizzle_migrations where created_at = ${last.createdAt};
       alter table codex.documents drop constraint documents_record_subject_check;`);
     await db.$client.close();

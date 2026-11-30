@@ -33,7 +33,7 @@ export const IMPORT_ACTOR = 'codex';
  * drafts, working versions and confidential documents from it.
  */
 const IMPORT_VIEWER = {
-  user: { id: IMPORT_ACTOR, name: 'Codex', initials: 'CX', role: 'system', title: null, department: null, site: null, isSystem: true, matricule: null, clavisPersonId: null },
+  user: { id: IMPORT_ACTOR, name: 'Codex', initials: 'CX', role: 'system', title: null, department: null, site: null, isSystem: true, matricule: null, clavisPersonId: null, keystoneDirector: false },
   seesAll: false,
   can: (p: string) => p === 'read',
 };
@@ -380,7 +380,7 @@ const DEPOSIT_REFUSED = ['legacyRef', 'status', 'revision', 'inForceAt', 'issued
  * given by Codex ID or by matricule (the person's number shared by the tools of the group, users.matricule).
  */
 /** What a deposit of a record of the personnel file adds to the document (lib/records.ts). */
-/** `subjectMatricule` null: a record of the organisation tied to nobody (category `subject: 'none'`, OPCO file, D-34). */
+/** `subjectMatricule` null: a record of the organisation tied to nobody (category `subject: 'none'`, OPCO file, D-36). */
 type RecordDeposit = { category: RecordCategory; subjectMatricule: string | null };
 
 /** Fields only a record takes, filed by Cursus with its own credentials. */
@@ -437,7 +437,7 @@ function depositMeta(raw: unknown, refs: Refs, app: DepositApp = null): { meta: 
   if (given('department') && dept !== RECORD_DEPARTMENT) issue('department', 'record_department');
   if (category && given('conf') && raw.conf !== category.conf) issue('conf', 'record_conf');
   const subject = typeof raw.subjectMatricule === 'string' ? raw.subjectMatricule.trim() : '';
-  // A record of the organisation (OPCO file, D-34) names nobody: a matricule would file it as a person's record.
+  // A record of the organisation (OPCO file, D-36) names nobody: a matricule would file it as a person's record.
   if (category?.subject === 'none') { if (given('subjectMatricule')) issue('subjectMatricule', 'record_no_subject'); }
   else if (!subject) issue('subjectMatricule', given('subjectMatricule') ? 'invalid_type' : 'required');
   else if (!SUBJECT_MATRICULE_RE.test(subject)) issue('subjectMatricule', 'invalid_matricule');
@@ -622,6 +622,8 @@ export async function importDocument(raw: unknown, file: ImportFile | null, o: {
       approvedAt: revStatus === 'draft' ? null : revStatus === 'in_force' ? inForceAt : today,
       effectiveAt: revStatus === 'approved' ? inForceAt : null,
       inForceAt: revStatus === 'in_force' ? inForceAt : null,
+      // A draft taken over is held by its owner (O-12), who files its next working version and requests its approval.
+      ...(revStatus === 'draft' ? { holderId: v.ownerId, heldSince: new Date().toISOString() } : {}),
     }).returning();
     const stored = staged;
     // A revision that has been approved is represented by its last working version, even without a file (as in the seed);

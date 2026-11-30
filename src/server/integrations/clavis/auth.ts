@@ -8,7 +8,7 @@ import { createCipheriv, createDecipheriv, createHash, createPublicKey, randomBy
 import { eq, sql } from 'drizzle-orm';
 import { getDb, schema as s } from '@/db';
 import type { ClavisConfig } from './rules';
-import { initialsOf, roleFromAccess, userIdFor } from './rules';
+import { initialsOf, isKeystoneDirector, roleFromAccess, userIdFor } from './rules';
 import type { SimRole } from '@/lib/i18n';
 
 export const SESSION_COOKIE = 'codex-session';
@@ -163,6 +163,21 @@ export const readPerson = (pid: string) =>
 /** The Codex role of the person now (null: Codex does not open for them). */
 export async function roleNow(pid: string): Promise<SimRole | null> {
   return roleFromAccess(await readAccess(pid));
+}
+
+/**
+ * The person's rows of clavis.pub_acces for Codex and for Keystone, in one query: the Codex role now, and whether the
+ * person is Keystone's portfolio director (D-33, décision du 30 novembre 2026). Throws when the view cannot be read.
+ */
+export async function accessNow(pid: string): Promise<{ role: SimRole | null; keystoneDirector: boolean }> {
+  const db = await getDb();
+  const res = (await db.execute(sql`select v.application as a, to_jsonb(v) as r from clavis.pub_acces v
+    where v.personne_id::text = ${pid} and v.application in ('codex', 'keystone')`)) as unknown as { rows: { a: string; r: Row | string }[] };
+  const of = (app: string): Row | null => {
+    const r = res.rows.find((x) => x.a === app)?.r;
+    return r == null ? null : typeof r === 'string' ? (JSON.parse(r) as Row) : r;
+  };
+  return { role: roleFromAccess(of('codex')), keystoneDirector: isKeystoneDirector(of('keystone')) };
 }
 
 /**

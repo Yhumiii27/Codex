@@ -665,7 +665,7 @@ Un seul type, `DPE` « Dossier du personnel — enregistrement » (département 
 | `interview_report` | Compte rendu d’entretien signé | Confidentiel | 5 ans après le départ | non | oui |
 
 **Pièce de dossier OPCO sans personne** (réponse du propriétaire à la question CU-037-Q1 de Cursus, 30 novembre 2026 ;
-décision D-34 de `docs/decisions.md`) : un dossier OPCO finance une action de formation de l'entreprise (plan, session,
+décision D-36 de `docs/decisions.md`) : un dossier OPCO finance une action de formation de l'entreprise (plan, session,
 alternance), pas une personne. La catégorie `opco` ne porte donc **aucun matricule** : `subjectMatricule` y est refusé
 (`record_no_subject`), `documents.subject_matricule` reste vide (contrainte `documents_record_subject_check` de la base).
 Pour le reste, c'est un enregistrement comme les autres : type `DPE`, département `RHU`, Confidentiel, propriétaire

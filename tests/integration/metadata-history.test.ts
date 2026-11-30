@@ -59,7 +59,8 @@ describe('metadata history', () => {
     await addDoc(db(), { id: ID, revisions: [{ letter: 'A', status: 'draft', versions: ['owner'] }] });
     await saveMeta('owner', { title: 'Titre provisoire' });
     // Revision A comes into force: the record is read by others from then on.
-    await db().update(s.revisions).set({ status: 'in_force', approvedAt: '2026-10-10', inForceAt: '2026-10-10' }).where(eq(s.revisions.docId, ID));
+    // Put in force as its approval does: the modification ends, its holder is released (O-12, D-34).
+    await db().update(s.revisions).set({ status: 'in_force', approvedAt: '2026-10-10', inForceAt: '2026-10-10', holderId: null, heldSince: null }).where(eq(s.revisions.docId, ID));
     await db().update(s.documents).set({ issuedAt: '2026-10-10' }).where(eq(s.documents.id, ID));
     await refreshHeadline(db(), ID);
     const [outside] = await metadataHistory('auditor');

@@ -4,7 +4,7 @@ import { schema as s } from '@/db';
 import { buildAccessIndex } from '@/lib/access';
 import { decideStep, delegateStep, requestValidation } from '@/lib/actions';
 import { promoteDue } from '@/lib/lifecycle';
-import { addDoc, baseOf, fixClock, getDoc, getRevision, revisionStatuses, setClock, setupDb } from '../support/db';
+import { addDoc, baseOf, holdBy, fixClock, getDoc, getRevision, revisionStatuses, setClock, setupDb } from '../support/db';
 import type { Person } from '../support/fixtures';
 import { actAs } from '../support/session';
 import { translatorFor } from '@/i18n';
@@ -49,7 +49,9 @@ const draft = (authors: Person[] = ['owner'], over: Partial<Parameters<typeof ad
 const change = (modifier: Person, authors: Person[]) =>
   addDoc(db(), { id: ID, revisions: [{ letter: 'A', status: 'in_force' }, { letter: 'B', status: 'draft', modifierId: modifier, changeRef: 'ECO-2026-010', versions: authors }] });
 
+/** `by` takes the modification (O-12: only its holder requests approval), then requests approval. */
 async function launch(by: Person) {
+  await holdBy(db(), ID, by);
   actAs(by);
   return requestValidation(ID, null, await baseOf(db(), ID));
 }
@@ -195,6 +197,7 @@ describe('deciding and delegating a step (D-15)', () => {
 describe('effective date chosen at launch (D-11, docs/modele-cible.md §4)', () => {
   it('keeps the revision « Approuvé » after the last approval until its effective date, then puts it in force', async () => {
     await change('writer', ['writer']);
+    await holdBy(db(), ID, 'owner');
     actAs('owner');
     expect((await requestValidation(ID, '2026-10-20', await baseOf(db(), ID))).ok).toBe(true);
     expect(await getRevision(db(), ID, 'B')).toMatchObject({ status: 'in_review', effectiveAt: '2026-10-20' });

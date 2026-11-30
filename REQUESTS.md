@@ -284,7 +284,7 @@ Format d'une entrée :
     `codex.pub_types_document` (catégories) restent un lien à demander à Matrix.
 
 ## [2026-11-30] Cursus → Codex — Pièces de dossier OPCO sans personne : catégorie `opco` déposée sans matricule (CU-037-Q1)
-- Statut : FAITE (30/11/2026, acceptée et livrée le même jour, décision D-34 de `docs/decisions.md`)
+- Statut : FAITE (30/11/2026, acceptée et livrée le même jour, décision D-36 de `docs/decisions.md`)
 - Demande : réponse du propriétaire à la question CU-037-Q1 de Cursus (« Dossiers OPCO sans matricule », 30/11/2026) :
   alternative retenue, « Demander à Codex d'accepter une catégorie « opco » sans personne », à la place du choix par
   défaut (« Elles restent locales dans Cursus »). Un dossier OPCO (financement d'une action de formation) n'a pas de
@@ -298,7 +298,7 @@ Format d'une entrée :
 - Validé par Guillaume le : 2026-11-30 (réponse à CU-037-Q1, modification de Codex et de Cursus autorisée)
 - Réponse de Codex (30/11/2026) : acceptée et faite. Type `DPE`, département `RHU`, sous-type « Pièce de dossier OPCO »,
   Confidentiel, propriétaire le compte de service `cursus`, conservation jusqu'à `expiresAt` ; `documents.subject_matricule`
-  vide, garanti par la contrainte `documents_record_subject_check` (migration `0008_opco_sans_personne`) ; exclu des vues
+  vide, garanti par la contrainte `documents_record_subject_check` (migration `0010_opco_sans_personne`) ; exclu des vues
   `pub_` avec tous les `DPE` (filtre demandé à Matrix, brouillon `docs/demandes/matrix-lot16-enregistrements.md`), jamais
   publié comme l'enregistrement d'une personne. **À faire par Cursus** : verser les pièces OPCO avec `category: "opco"`
   sans matricule ; reprise des pièces OPCO déjà gardées en local : étape d'exploitation, jamais lancée sur des données

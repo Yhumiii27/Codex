@@ -79,9 +79,18 @@ export const users = codex.table('users', {
    * `personne_id` of clavis.pub_acces. Set at the first sign-in; never for a system actor.
    */
   clavisPersonId: uuid('clavis_person_id').unique('users_clavis_person_unique'),
+  /**
+   * Keystone's portfolio director (D-33, décision du 30 novembre 2026, règle CF-1 de Keystone): the person holds the
+   * Keystone role `director` in clavis.pub_acces (application keystone, open access). Mirrored, never typed: refreshed
+   * from Clavis on every request of the person (lib/context.ts) and by the scheduled task « keystone » for every user
+   * linked to Clavis (src/server/integrations/clavis/directors.ts). Opens the gate of every confidential project
+   * (lib/access.ts); Codex's own rules still apply after it.
+   */
+  keystoneDirector: boolean('keystone_director').notNull().default(false),
 }, (t) => [
   check('users_matricule_check', sql`${t.matricule} IS NULL OR (${t.matricule} ~ '^EMP-[0-9]{4,}$' AND NOT ${t.isSystem})`),
   check('users_clavis_person_check', sql`${t.clavisPersonId} IS NULL OR NOT ${t.isSystem}`),
+  check('users_keystone_director_check', sql`NOT ${t.keystoneDirector} OR NOT ${t.isSystem}`),
 ]);
 
 // ── Registry of document types (owned by Codex, read by Keystone) ─────────
@@ -354,7 +363,7 @@ export const documents = codex.table(
     index('documents_capex').on(t.capexCode).where(sql`${t.capexCode} is not null`),
     check('documents_review_months_check', sql`${t.reviewMonths} > 0`),
     check('documents_subject_matricule_check', sql`${t.subjectMatricule} IS NULL OR ${t.subjectMatricule} ~ '^(EMP-[0-9]{4,}|[IE][0-9]+)$'`),
-    // A record of the personnel file tied to nobody (OPCO file, lib/records.ts PERSONLESS_SUBTYPES, D-34) never names a person.
+    // A record of the personnel file tied to nobody (OPCO file, lib/records.ts PERSONLESS_SUBTYPES, D-36) never names a person.
     check('documents_record_subject_check', sql`${t.typeCode} <> 'DPE' OR ${t.subtype} IS DISTINCT FROM 'Pièce de dossier OPCO' OR ${t.subjectMatricule} IS NULL`),
     index('documents_subject').on(t.subjectMatricule).where(sql`${t.subjectMatricule} is not null`),
   ],
@@ -510,13 +519,28 @@ export const revisions = codex.table(
     /** Vigie change order that opened this revision; those grafted onto it later point to it (change_requests.revision_id). */
     changeRef: text('change_ref'),
     createdAt: date('created_at', { mode: 'string' }).notNull(),
+    /**
+     * Holder of the modification (O-12, owner's answer of 30 November 2026): the one person who uploads working versions
+     * of this revision and sends it for approval (lib/modification.ts). Set when the revision opens (its creator, or the
+     * author an ECO designates: the ECO wins), kept through the circuit, cleared at approval, at cancellation, and by a
+     * release (by the holder, or forced by a records manager with a reason); null while drafted: nobody holds it, a
+     * member of the drafting circle takes it. Only an open revision being drafted or reviewed has one.
+     */
+    holderId: text('holder_id').references(() => users.id),
+    heldSince: timestamp('held_since', { mode: 'string', withTimezone: true }),
   },
-  // One letter per document, and at most one revision in force.
+  // One letter per document, at most one revision in force and one open (a modification in progress, O-12).
   // Open revisions of a designated author: their drafting circle (lib/access.ts draftingCircleSql, the access index of a
   // request), read by every list.
   (t) => [
     uniqueIndex('revisions_doc_letter').on(t.docId, t.letter), uniqueIndex('revisions_in_force').on(t.docId).where(sql`${t.status} = 'in_force'`),
     index('revisions_open_modifier').on(t.modifierId).where(sql`${t.status} in ('draft', 'in_review', 'approved')`),
+    // One modification in progress per document (O-12): at most one open revision.
+    uniqueIndex('revisions_one_open').on(t.docId).where(sql`${t.status} in ('draft', 'in_review', 'approved')`),
+    // The modifications a person holds (transfer of holdings, lib/transfer.ts).
+    index('revisions_holder').on(t.holderId).where(sql`${t.holderId} is not null`),
+    check('revisions_holder_open', sql`${t.holderId} is null or ${t.status} in ('draft', 'in_review')`),
+    check('revisions_holder_since', sql`(${t.holderId} is null) = (${t.heldSince} is null)`),
   ],
 );
 

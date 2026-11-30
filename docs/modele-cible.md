@@ -296,7 +296,15 @@ depuis leur ouverture, l'enregistrement est refusé sans rien écrire, avec « C
 par … ; rechargez la fiche » (l'auteur de la dernière modification de la fiche, tel que le journal l'enregistre dans
 la même opération ; personne quand elle n'y figure pas), et le dialogue garde la saisie en proposant de recharger.
 La version ne va qu'au cercle de rédaction (D-14) : elle change aussi avec le travail sur le brouillon. Détection
-optimiste seulement : rien n'est réservé. *Proposé, non confirmé* (`docs/decisions.md`).
+optimiste pour les métadonnées. *Proposé, non confirmé* (`docs/decisions.md`).
+
+**Modification tenue par une seule personne** (décision O-12 du 30 novembre 2026, D-34 ; `src/lib/modification.ts`).
+La modification en cours d'un document est sa révision ouverte, une seule à la fois. Elle a un **titulaire** : le
+créateur pour la révision A, le modificateur désigné par l'ECO (l'ECO l'emporte), sinon la personne du cercle de
+rédaction qui la prend. Seul le titulaire dépose une version de travail et demande la validation ; aucune autre
+demande de modification ne s'ouvre tant qu'elle est en cours. Elle prend fin à l'approbation, à l'annulation de la
+révision, par sa libération (titulaire) ou sa libération forcée (gestionnaire documentaire, motif obligatoire), sans
+durée limite. Le travail à plusieurs sur le fichier se fait hors de Codex (OneDrive non géré).
 
 ## 8. Conservation
 

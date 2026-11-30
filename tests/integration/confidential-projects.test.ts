@@ -7,6 +7,7 @@ import { getCtx } from '@/lib/context';
 import { explorerDocs, getDoc, listAudit, listDocs, recentDocs, searchDocs, typeCounts, validationsPage } from '@/lib/queries';
 import { searchHref } from '@/lib/search';
 import { syncKeystoneConfidentiality } from '@/server/integrations/keystone/confidentiality';
+import { syncKeystoneDirectors } from '@/server/integrations/clavis/directors';
 import { addDoc, addWorkflow, fixClock, setupDb } from '../support/db';
 import type { Person } from '../support/fixtures';
 import { compareAccess } from '../support/varied';
@@ -109,6 +110,25 @@ describe('documents of a confidential Keystone project (D-33)', () => {
     expect((await validationsPage(await getCtx(), { filter: 'active' })).list.map((w) => w.docId)).toContain('PID-HLT-026-002');
   });
 
+  it('Keystone’s portfolio director passes the gate outside the team, Codex’s own rules on top (décision du 30 novembre 2026)', async () => {
+    await db().update(s.users).set({ keystoneDirector: true }).where(eq(s.users.id, 'director'));
+    actAs('director');
+    const ctx = await getCtx();
+    expect(ctx.projects.map((p) => p.code)).toContain('HLT-026');
+    // The document in force and the confidential one he is a named reader of; not the engineer's draft (Codex's rules).
+    expect(projectDocsOf((await listDocs(ctx)).map((d) => d.id))).toEqual(['COR-HLT-026-001', 'PID-HLT-026-001']);
+    expect(projectDocsOf((await searchDocs(ctx, { q: 'HLT' })).results.map((d) => d.id))).toEqual(['COR-HLT-026-001', 'PID-HLT-026-001']);
+    expect(await getDoc(ctx, 'PID-HLT-026-002')).toBe('hidden'); // past the gate, Codex's own refusal (a draft not his)
+    // Not a member of the project team for all that: in memory and in SQL alike.
+    const ix = await buildAccessIndex(db());
+    expect(ix.projectOpen('HLT-026', 'director')).toBe(true);
+    expect(ix.team('HLT-026').has('director')).toBe(false);
+    await compareAccess(db());
+    // The others still do not see it.
+    actAs('quality');
+    expect(projectDocsOf((await listDocs(await getCtx())).map((d) => d.id))).toEqual([]);
+  });
+
   it('canRead and readableSql agree for every person and role', async () => {
     await compareAccess(db());
     const ix = await buildAccessIndex(db());
@@ -155,6 +175,33 @@ describe('the confidentiality and teams read from Keystone', () => {
       expect((await db().select().from(s.projects))[0].confidentiality).toBe('normal');
     } finally {
       await db().$client.exec('drop schema keystone cascade');
+    }
+  });
+
+  it('keeps the directors while clavis.pub_acces cannot be read', async () => {
+    await db().update(s.users).set({ keystoneDirector: true }).where(eq(s.users.id, 'director'));
+    expect(await syncKeystoneDirectors(db())).toEqual({ status: 'skipped', reason: 'no_source' });
+    expect((await db().select().from(s.users).where(eq(s.users.id, 'director')))[0].keystoneDirector).toBe(true);
+  });
+
+  it.skipIf(!!process.env.CODEX_TEST_DATABASE_URL?.trim())('follows Keystone’s portfolio directors of clavis.pub_acces for the users linked to Clavis', async () => {
+    const DIRECTOR = '1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b';
+    await db().update(s.users).set({ clavisPersonId: DIRECTOR }).where(eq(s.users.id, 'director'));
+    await db().update(s.users).set({ clavisPersonId: CLAVIS_WRITER, keystoneDirector: true }).where(eq(s.users.id, 'writer'));
+    await db().update(s.users).set({ keystoneDirector: true }).where(eq(s.users.id, 'engineer'));
+    await db().$client.exec(`create schema clavis;
+      create table clavis.pub_acces (personne_id uuid, application text, autorise boolean, niveau text, domaine text, role text, ouvert boolean, maj_le timestamptz, roles text[]);
+      insert into clavis.pub_acces values
+        ('${DIRECTOR}', 'keystone', true, 'direction', null, 'director', true, now(), '{director}'),
+        ('${DIRECTOR}', 'codex', true, 'reader', null, 'lecteur', true, now(), '{lecteur}'),
+        ('${CLAVIS_WRITER}', 'keystone', true, 'reader', null, 'member', true, now(), '{member}');`);
+    try {
+      expect(await syncKeystoneDirectors(db())).toEqual({ status: 'ok', directors: 1, changed: 2 });
+      const flags = Object.fromEntries((await db().select().from(s.users)).map((u) => [u.id, u.keystoneDirector]));
+      // director set, writer withdrawn (not a director in Clavis), engineer (not linked to Clavis) left as is.
+      expect([flags.director, flags.writer, flags.engineer]).toEqual([true, false, true]);
+    } finally {
+      await db().$client.exec('drop schema clavis cascade');
     }
   });
 });

@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { openDb, schema as s, type Db } from '@/db';
 import { embedded } from '@/db/sql-client';
@@ -107,6 +107,11 @@ export type RevSpec = {
   modifierId?: Person | null;
   effectiveAt?: string | null;
   changeRef?: string | null;
+  /**
+   * Holder of the modification of a revision drafted or in review (O-12): its designated author, else the owner, by
+   * default (as migration 0008 took them over); null: released, nobody holds it.
+   */
+  holderId?: Person | null;
   /** Authors of the working versions n° 1, 2… (none by default). */
   versions?: Person[];
 };
@@ -149,6 +154,11 @@ export async function addDoc(db: Db, spec: DocSpec) {
         docId: spec.id, letter: r.letter, status: r.status, modifierId: r.modifierId ?? null, changeRef: r.changeRef ?? null, effectiveAt: r.effectiveAt ?? null,
         approvedAt: final ? '2026-09-10' : null, inForceAt: r.status === 'in_force' || r.status === 'superseded' ? '2026-09-10' : null,
         supersededAt: r.status === 'superseded' ? '2026-09-15' : null, createdAt: '2026-09-01',
+        ...(() => {
+          if (r.status !== 'draft' && r.status !== 'in_review') return {};
+          const holderId = r.holderId === undefined ? r.modifierId ?? owner : r.holderId;
+          return holderId ? { holderId, heldSince: '2026-09-01T08:00:00Z' } : {};
+        })(),
       }).returning();
       if (r.versions?.length) {
         await tx.insert(s.workingVersions).values(r.versions.map((authorId, i) => ({ revisionId: rev.id, docId: spec.id, n: i + 1, comment: `v${i + 1}`, authorId, date: '2026-09-05' })));
@@ -194,6 +204,15 @@ export async function viewOf(db: Db, id: string) {
 export async function baseOf(db: Db, id: string) {
   const { baseRevision, baseVersion } = await viewOf(db, id);
   return baseRevision ? { revisionId: Number(baseRevision), n: Number(baseVersion) } : null;
+}
+
+/**
+ * Gives the modification in progress of a document (its open revision) to `holder` (O-12): the person who uploads and
+ * requests approval in a test that is about something else.
+ */
+export async function holdBy(db: Db, docId: string, holder: Person) {
+  await db.update(s.revisions).set({ holderId: holder, heldSince: '2026-09-01T08:00:00Z' })
+    .where(and(eq(s.revisions.docId, docId), inArray(s.revisions.status, ['draft', 'in_review'])));
 }
 
 /** Revisions of a document, oldest first. */

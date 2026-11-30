@@ -81,6 +81,13 @@ numéro, sans les trancher à la place de l'utilisateur.
     cours et les gestionnaires documentaires.
 - **Circuits construits à partir des fonctions et du type de document.** Il n'y a pas d'« autorité d'approbation »
   unique.
+- **Une modification tenue par une seule personne** (O-12, D-34, 30 novembre 2026) : la révision ouverte d'un document
+  (une seule à la fois, index `revisions_one_open`) a un titulaire (`revisions.holder_id`, `src/lib/modification.ts`) ;
+  lui seul dépose une version de travail et demande la validation, gestionnaires compris ; aucune autre demande de
+  modification tant qu'elle est en cours ; fin à l'approbation, à l'annulation, par libération (titulaire) ou libération
+  forcée motivée (gestionnaire). Le travail à plusieurs se fait hors de Codex (OneDrive non géré).
+- **Conservation légale par type** (DPE-1, D-35) : `docs/conservation-legale.md` ; le fondement de chaque type commence
+  par sa nature (« Durée légale : … » / « Aucune durée légale … », `tests/unit/legal-retention.test.ts`).
 - **Demandes de modification (ECR/ECO) et obsolescence centralisées dans Vigie.** Les demandes partent de Codex pour
   les documents, de Keystone pour les sujets de projet.
 - **Conservation par type de document, selon les règles d'usage.** La migration de l'existant se fera par un code
@@ -94,7 +101,9 @@ numéro, sans les trancher à la place de l'utilisateur.
   Un document d'un projet confidentiel n'existe que pour l'équipe (personne Clavis, sinon matricule ; chef de projet
   compris), gestionnaires documentaires compris : règle `projectOpenTo` / `projectGateSql` de `src/lib/access.ts`, avant
   toutes les autres ; toute requête qui contourne `readableSql` / `draftingCircleSql` pour un gestionnaire (`seesAll`)
-  pose `projectGateSql` elle-même.
+  pose `projectGateSql` elle-même. Le directeur de portefeuille de Keystone (rôle `director` dans `clavis.pub_acces`,
+  miroir `users.keystone_director` relu à chaque requête et par la tâche « keystone », décision du 30/11/2026) passe
+  cette barrière pour tout projet confidentiel ; les règles de Codex s'appliquent ensuite.
 - **Non tranché** : fournisseur d'authentification (O-02 ; Entra ID est proposé, pas
   confirmé), liaison avec Keystone par API ou base partagée (O-03, en partie répondue par M-01 : base commune, un
   schéma par outil, la liaison reste une API), organigramme (O-04), arbitrages du registre (O-05).

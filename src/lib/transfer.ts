@@ -140,6 +140,8 @@ async function runTransfer(tx: Tx, users: Users, actorId: string, from: string, 
       continue;
     }
     await tx.update(s.revisions).set({ modifierId: to }).where(eq(s.revisions.id, r.id));
+    // The modification they held follows them (O-12); one held by someone else stays with its holder.
+    if (r.holderId === from) await tx.update(s.revisions).set({ holderId: to, heldSince: new Date().toISOString() }).where(eq(s.revisions.id, r.id));
     // Tied to the revision: outside the drafting circle, shown once it is in force, names included (D-14).
     await audit(tx, actorId, 'transfer', r.docId, r.letter, r.id, docEntry('modifierId', from, to, d, true));
     item.ok = true;

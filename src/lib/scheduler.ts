@@ -7,6 +7,7 @@ import type { SchedulerStatus } from '@/db/schema';
 import { backUpNow } from './backup';
 import { syncCapex } from '@/server/integrations/arche/capex';
 import { syncKeystoneConfidentiality } from '@/server/integrations/keystone/confidentiality';
+import { syncKeystoneDirectors } from '@/server/integrations/clavis/directors';
 import { scheduledExportDir, scheduledExportKeep, writeFullExport } from './full-export';
 import { checkFilesNow } from './integrity';
 import { applyDuePendingDecisions, promoteDue } from './lifecycle';
@@ -61,8 +62,11 @@ export const TASKS: Record<TaskName, { run: (db: Db) => Promise<TaskOutcome> }> 
   },
   keystone: {
     run: async (db) => {
+      // Keystone's portfolio directors, read in clavis.pub_acces (D-33, décision du 30 novembre 2026): their own state.
+      const d = await syncKeystoneDirectors(db);
+      const directors = d.status === 'ok' ? { directors: d.directors, directorsChanged: d.changed } : { directors: 'no_source' };
       const r = await syncKeystoneConfidentiality(db);
-      return r.status === 'skipped' ? { status: 'skipped', summary: { reason: 'no_keystone_source' } } : { status: 'ok', summary: { projects: r.projects, changed: r.changed, team: r.team, members: r.members } };
+      return r.status === 'skipped' ? { status: 'skipped', summary: { reason: 'no_keystone_source', ...directors } } : { status: 'ok', summary: { projects: r.projects, changed: r.changed, team: r.team, members: r.members, ...directors } };
     },
   },
   orphans: {

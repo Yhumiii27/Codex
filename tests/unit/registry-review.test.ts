@@ -61,14 +61,15 @@ describe('types workbook', () => {
     for (const r of functionRows()) expect(r.slice(-2)).toEqual(['', '']);
   });
 
-  it('flags the 16 types without a duration (O-07): 14 « asset life », GOV and PUB permanent', () => {
+  // MNT counts 5 years after the end of life of the asset since DPE-1 (C. trav. D4711-3, docs/conservation-legale.md).
+  it('flags the 15 types without a duration (O-07): 13 « asset life », GOV and PUB permanent', () => {
     const noYears = flagged('no_years');
-    expect(noYears).toHaveLength(16);
+    expect(noYears).toHaveLength(15);
     expect(noYears.filter((c) => TYPES.find((t) => t.code === c)!.retention.trigger === 'asset_life')).toEqual(
-      ['MNT', 'DTF', 'EXG', 'FDS', 'HMI', 'VAR', 'LDC', 'PID', 'PFD', 'SCH', 'GA', 'LST', 'BOM', 'MAN'],
+      ['DTF', 'EXG', 'FDS', 'HMI', 'VAR', 'LDC', 'PID', 'PFD', 'SCH', 'GA', 'LST', 'BOM', 'MAN'],
     );
     expect(noYears.filter((c) => TYPES.find((t) => t.code === c)!.retention.trigger !== 'asset_life')).toEqual(['GOV', 'PUB']);
-    expect(typeFlags(TYPES.find((t) => t.code === 'MNT')!)[0].text).toBe('O-07 : aucune durée (Durée de vie de l’actif)');
+    expect(typeFlags(TYPES.find((t) => t.code === 'DTF')!)[0].text).toBe('O-07 : aucune durée (Durée de vie de l’actif)');
   });
 
   it('flags the 26 types kept until the end of the project (question 3 of the register)', () => {
@@ -131,7 +132,7 @@ describe('check of a types workbook', () => {
     expect(r.answers.no).toEqual(['PRO', 'RSQ'].sort((a, b) => TYPES.findIndex((t) => t.code === a) - TYPES.findIndex((t) => t.code === b)));
     expect(r.changes).toEqual(expect.arrayContaining([
       { code: 'RSQ', column: 'Durée (ans)', before: '40', after: '30' },
-      { code: 'MNT', column: 'Durée (ans)', before: '', after: '0' },
+      { code: 'MNT', column: 'Durée (ans)', before: '5', after: '0' },
       { code: 'POL', column: 'Niveaux admis', before: 'public | restreint | interne | confidentiel', after: 'restreint | interne | confidentiel' },
       { code: 'COC', column: 'Origines', before: 'externe', after: 'interne | externe' },
     ]));

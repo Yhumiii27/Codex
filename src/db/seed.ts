@@ -134,7 +134,7 @@ export async function seed(db: Db, mode: SeedMode = 'demo') {
     // ── Demonstration: fictitious people, holders, projects, programmes, searches, documents ──
     await tx.insert(s.users).values(USERS.filter((u) => !u.system).map((u) => ({
       id: u.id, name: u.name, role: u.role, isSystem: false, department: u.dept ?? null, site: u.site ?? null,
-      title: u.title ? loc(u.title) : null, initials: initialsOf(u.name), matricule: u.matricule ?? null,
+      title: u.title ? loc(u.title) : null, initials: initialsOf(u.name), matricule: u.matricule ?? null, keystoneDirector: !!u.keystoneDirector,
     })));
     await tx.insert(s.functionHolders).values(HOLDERS.map(([functionKey, scopeValue, userId]) => ({ functionKey, scopeValue, userId })));
     await tx.insert(s.projects).values(PROJECTS.map((p) => ({ code: p.code, name: p.name, client: p.client, stage: p.stage, managerId: p.manager, site: p.site, tiers: p.tiers, syncedAt: `${p.synced}:00`,
@@ -214,6 +214,8 @@ export async function seed(db: Db, mode: SeedMode = 'demo') {
         const [rev] = await tx.insert(s.revisions).values({
           docId: id, letter: r.letter, status: r.status, approvedAt: r.approvedAt ?? null, inForceAt: r.inForceAt ?? null, supersededAt: r.supersededAt ?? null,
           modifierId: r.modifierId ?? null, changeRef: r.changeRef ?? null, createdAt: revCreated,
+          // An open revision is held by its designated author, else the owner (O-12).
+          ...(r.status === 'draft' || r.status === 'in_review' ? { holderId: r.modifierId ?? demo.owner, heldSince: `${revCreated}T08:00:00Z` } : {}),
         }).returning();
         if (r.changeRef) revByChange.set(r.changeRef, rev.id);
         // Journal entries carry the revision they are about (lib/access.ts, readerMaySeeEntry).

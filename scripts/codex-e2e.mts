@@ -7,8 +7,9 @@
 //   rejet        a step rejected with its reason, then a new working version and a new approval request;
 //   rappel       an approval request recalled by its requester: the circuit stops, the revision goes back to drafting;
 //   vigie        a change asked to Vigie (simulated, D-16) on a document in force, accepted: the next revision opens for
-//                the designated author; a second change accepted while that revision is drafted waits for it and is
-//                grafted onto it from the record; a third one, while the revision is in review, can only wait (D-26);
+//                the designated author, who holds it (D-34, O-12); while it is open no other change request opens
+//                (refused to its holder with his name, to someone outside the circle without it), only the holder
+//                uploads (not even a records manager), then he sends it for approval and it stays the only one;
 //   import       POST /api/import with a token set for this server only: a simulation (?dryRun=1) predicts the ID, the
 //                import gives it, the document is seen in the app; a draft imported is seen by its owner only.
 //
@@ -379,7 +380,7 @@ async function rappel(r: Run) {
   done(r, `brouillon rappelé invisible hors du cercle de rédaction (${OUTSIDER})`);
 }
 
-/** A change asked to Vigie, accepted; a second one grafted onto the revision being drafted; a third one waiting. */
+/** A change asked to Vigie, accepted; B held by its author; no second change while B is open (D-34). */
 async function vigie(r: Run) {
   const { page } = r;
   const title = `Essai Vigie ${stamp()}`;
@@ -433,40 +434,58 @@ async function vigie(r: Run) {
   await outsiderSeesOnlyA('après ouverture');
   done(r, `${OUTSIDER} voit la révision A en vigueur, rien de la révision B`);
 
-  // D-26: a change accepted while B is drafted waits for it, or is grafted onto it from the record.
-  await ask('jwagner', 'Ajout d’un contrôle de recette');
-  const ecr2 = await accept();
+  // D-34 (O-12): one modification at a time, held by one person. While B is open, no other change request opens: the
+  // drafting circle is told who holds it, someone outside it only that one is in progress (D-14).
+  const inProgress = tr('A modification is already in progress on this document: another change request cannot be opened until it ends.');
+  const holderName = [...r.who].find(([, id]) => id === 'jwagner')?.[0] ?? 'jwagner';
+  const changeButton = async () => {
+    await open(page, record(r, docId));
+    const button = await pageAction(page, tr('Request a change'), { actions: translate('fr', 'Actions') });
+    check(await button.count(), `bouton « ${tr('Request a change')} » absent`);
+    return button;
+  };
   await actAs(r, 'jwagner');
-  await open(page, record(r, docId));
+  let button = await changeButton();
+  const why = (await button.getAttribute('title')) ?? '';
+  check(!(await button.isEnabled()) && why.includes(inProgress) && why.includes(holderName), `jwagner : « ${tr('Request a change')} » n’est pas refusé en nommant le titulaire (${why})`);
   text = await mainText(page);
-  check(text.includes(`${tr('accepted')} :`) && text.includes(`${tr('Graft onto revision')} B`), `${ecr2} acceptée : ni attente ni greffe proposée sur la fiche`);
-  done(r, `${ecr2} acceptée pendant la rédaction de B : en attente, greffe proposée sur la fiche (D-26)`);
-  await outsiderSeesOnlyA('modification en attente');
-  done(r, `${OUTSIDER} ne voit ni l’attente sur B ni la greffe proposée`);
+  check(text.includes(holderName) && text.includes(tr('Release the modification')), 'jwagner : le bandeau de la modification en cours ne le nomme pas titulaire');
+  done(r, `pendant la rédaction de B : « ${tr('Request a change')} » refusé à jwagner, titulaire nommé (D-34)`);
 
-  await actAs(r, 'jwagner');
+  // Someone outside the drafting circle may ask, and is refused without being told who holds the modification.
+  await actAs(r, OUTSIDER);
+  button = await changeButton();
+  const outsiderTitle = (await button.getAttribute('title')) ?? '';
+  check(!outsiderTitle.includes(holderName), `${OUTSIDER} apprend le titulaire par le bouton (${outsiderTitle})`);
+  if (await button.isEnabled()) {
+    await button.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor({ timeout: TIMEOUT });
+    await dialog.locator('input[name="reason"]').fill('Demande d’un lecteur');
+    await dialog.getByRole('button', { name: tr('Send'), exact: true }).click();
+    const alert = dialog.getByRole('alert');
+    await alert.waitFor({ timeout: TIMEOUT });
+    const refused = await alert.innerText();
+    check(refused.includes(inProgress) && !refused.includes(holderName), `${OUTSIDER} : refus inattendu (${refused})`);
+    await page.keyboard.press('Escape');
+  }
+  done(r, `${OUTSIDER} : seconde demande refusée sans nommer le titulaire`);
+  await outsiderSeesOnlyA('modification en cours');
+
+  // Only the holder uploads: a records manager does not, without forcing the release first.
+  await actAs(r, 'cbardet');
   await open(page, record(r, docId));
-  const graft = await dialogOf(page, `${tr('Graft onto revision')} B`);
-  await submit(page, graft, tr('Graft'));
-  await open(page, record(r, docId, 'requests'));
-  text = await mainText(page);
-  check(text.includes(`${tr('Grafted onto revision')} B`), `${ecr2} n’est pas greffée sur B`);
-  check(!(await page.getByRole('button', { name: `${tr('Graft onto revision')} B`, exact: true }).count()), 'greffe encore proposée après la greffe');
-  done(r, `${ecr2} greffée sur la révision B par jwagner`);
-  await outsiderSeesOnlyA('après la greffe');
-  done(r, `${OUTSIDER} ne voit toujours rien de la révision B`);
+  const upload = await pageAction(page, tr('New working version'), { actions: translate('fr', 'Actions') });
+  check(await upload.count() && !(await upload.isEnabled()) && ((await upload.getAttribute('title')) ?? '').includes(holderName), 'cbardet peut déposer sur la modification de jwagner');
+  done(r, 'cbardet (gestionnaire) ne dépose pas sur la modification que tient jwagner');
 
-  // In review, B can no longer take a change: the third one only waits.
+  // The holder files B.1 and requests approval; in review, B is still the modification in progress.
   await uploadVersion(r, 'jwagner', docId, 'B');
   const wf = await askValidation(r, docId);
-  await ask('jwagner', 'Correction d’une coquille');
-  const ecr3 = await accept();
   await actAs(r, 'jwagner');
-  await open(page, record(r, docId));
-  text = await mainText(page);
-  check(text.includes(`${tr('accepted')} :`) && text.includes(`${tr('Revision')} B ${tr('under review: the change can no longer be grafted onto it without restarting the workflow, it can only wait.')}`), `${ecr3} : l’attente de la révision B en validation n’est pas dite`);
-  check(!(await page.getByRole('button', { name: `${tr('Graft onto revision')} B`, exact: true }).count()), 'greffe proposée sur une révision en validation');
-  done(r, `B.1 déposée, circuit ${wf} ; ${ecr3} acceptée : en attente seulement, pas de greffe sur une révision en validation`);
+  button = await changeButton();
+  check(!(await button.isEnabled()) && ((await button.getAttribute('title')) ?? '').includes(inProgress), `B en validation : « ${tr('Request a change')} » n’est pas refusé`);
+  done(r, `B.1 déposée et circuit ${wf} lancé par jwagner ; en validation, aucune autre demande de modification`);
   await outsiderSeesOnlyA('révision B en validation');
   done(r, `${OUTSIDER} ne voit toujours que la révision A`);
 }

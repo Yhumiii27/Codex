@@ -142,7 +142,7 @@ describe('POST /api/documents with Cursus\'s token: a record of the personnel fi
   });
 });
 
-describe('a record of the organisation tied to nobody: the OPCO file (CU-037-Q1, D-34)', () => {
+describe('a record of the organisation tied to nobody: the OPCO file (CU-037-Q1, D-36)', () => {
   const OPCO = { sourceRef: 'cursus:piece/501', title: 'Pièce de dossier OPCO — dossier 12 — 2026-11', category: 'opco', expiresAt: '2037-12-31', sha256: sha(PDF) };
 
   it('files an OPCO piece without matricule, confidential, kept until the date Cursus computes', async () => {
@@ -234,7 +234,7 @@ describe('POST /api/documents/{id}/destroy', () => {
 
 describe('highly confidential records: read by the HR readers only (D-32)', () => {
   const viewer = (id: string, seesAll = false): Viewer => ({
-    user: { id, name: id, initials: 'XX', role: 'collaborateur', title: null, department: 'RHU', site: null, isSystem: false, matricule: null, clavisPersonId: null },
+    user: { id, name: id, initials: 'XX', role: 'collaborateur', title: null, department: 'RHU', site: null, isSystem: false, matricule: null, clavisPersonId: null, keystoneDirector: false },
     seesAll, can: (p) => p === 'read',
   });
   it('hides them from records managers and the HR department, shows them to the holders of the HR readers\' function', async () => {
