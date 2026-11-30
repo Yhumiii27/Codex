@@ -6,6 +6,7 @@ import { getCtx } from '@/lib/context';
 import { MATRIX_ROLE, type SimRole } from '@/lib/i18n';
 import { applyChangeDecision } from '@/lib/lifecycle';
 import { myActions } from '@/lib/queries';
+import { submitChange } from '@/server/integrations/vigie';
 import { addDoc, addWorkflow, baseOf, fixClock, setupDb } from '../support/db';
 import type { Person } from '../support/fixtures';
 import { actAs } from '../support/session';
@@ -92,13 +93,9 @@ describe('revisions being drafted', () => {
       key: `eco:${ID}`, kind: 'eco', docId: ID, docTitle: ID, href: `/documents/${ID}?tab=versions`, due: null, note: null,
       detail: `${ID} · ${tr('Rev.')} B ${tr('to draft')} · ${ECO}`,
     }]);
-    // A draft of his never submitted: the owner may send it for approval too, and is told who was designated to write it.
-    expect(await todo('owner')).toEqual([{
-      key: `draft:${ID}`, kind: 'draft', docId: ID, docTitle: ID, href: `/documents/${ID}?tab=versions`, due: null, note: null,
-      detail: `${ID} · ${tr('Rev.')} B ${tr('drafted, never sent for approval')} · ${tr('assigned to')} writer · ${ECO}`,
-    }]);
-    // The requester, a records manager and the approvers have nothing to do.
-    for (const who of ['writer2', 'manager', 'head'] as const) expect(await kinds(who), who).toEqual([]);
+    // The designated author holds the modification (O-12, the ECO wins): the owner, who can neither upload nor send it,
+    // the requester, a records manager and the approvers have nothing to do.
+    for (const who of ['owner', 'writer2', 'manager', 'head'] as const) expect(await kinds(who), who).toEqual([]);
     // Without the upload permission, there is nothing the modifier can do on a revision without working version.
     expect(await kinds('writer', 'auditeur')).toEqual([]);
   });
@@ -138,13 +135,12 @@ describe('revisions being drafted', () => {
     expect(await act('head', () => decideStep('W-1', false, 1, 'Tableau 3 à corriger'))).toEqual({ ok: true });
     // Who sent it back, and why on a line of its own (the reason of a rejection is required).
     const sentBack = `${ID} · ${tr('Rev.')} B.1 ${tr('sent back to drafting by')} head · ${ECO}`;
-    for (const who of ['writer', 'owner'] as const) {
-      expect((await todo(who)).map((a) => [a.kind, a.detail, a.note, a.href]), who).toEqual([
-        ['rejected', sentBack, `${tr('Reason')} : Tableau 3 à corriger`, `/documents/${ID}?tab=versions`],
-      ]);
-    }
+    // For its author, who holds the modification (O-12); not for the owner, who can no longer send it.
+    expect((await todo('writer')).map((a) => [a.kind, a.detail, a.note, a.href])).toEqual([
+      ['rejected', sentBack, `${tr('Reason')} : Tableau 3 à corriger`, `/documents/${ID}?tab=versions`],
+    ]);
     // The approvers left the drafting circle with the circuit (D-14): nothing for them, nor for a records manager.
-    for (const who of ['head', 'quality', 'manager'] as const) expect(await kinds(who), who).toEqual([]);
+    for (const who of ['owner', 'head', 'quality', 'manager'] as const) expect(await kinds(who), who).toEqual([]);
     expect(await act('writer', async () => requestValidation(ID, null, await baseOf(db(), ID)))).toMatchObject({ ok: true });
     expect(await kinds('writer')).toEqual([]);
     expect(await kinds('owner')).toEqual([]);
@@ -156,7 +152,8 @@ describe('revisions being drafted', () => {
     await drafting({ authors: ['manager'] });
     expect(await act('owner', async () => requestValidation(ID, null, await baseOf(db(), ID)))).toMatchObject({ ok: true });
     expect(await act('head', () => decideStep('W-1', false, 1, 'Hors périmètre'))).toEqual({ ok: true });
-    expect(await kinds('manager')).toEqual([`rejected ${ID}`]);
+    // The owner holds the modification (O-12): the revision comes back to him, not to the manager who wrote B.1.
+    expect(await kinds('manager')).toEqual([]);
     expect(await kinds('owner')).toEqual([`rejected ${ID}`]);
     // Simulating another role, the same person is outside the drafting circle: the revision does not exist for them.
     expect(await kinds('manager', 'collaborateur')).toEqual([]);
@@ -167,7 +164,9 @@ describe('accepted change waiting for the revision being drafted (D-26)', () => 
   /** Revision B drafted by the owner; Vigie accepts a change asked by writer2, designating `writer` for it. */
   async function waiting() {
     await drafting({ authors: ['owner'] });
-    expect(await act('writer2', () => requestChange(ID, 'modification', 'Mise à jour', ''))).toMatchObject({ ok: true });
+    // Asked through Vigie from elsewhere (Keystone): Codex itself refuses a change while one is in progress (O-12).
+    expect(await act('writer2', () => requestChange(ID, 'modification', 'Mise à jour', ''))).toMatchObject({ ok: false });
+    await db().transaction((tx) => submitChange(tx, { kind: 'modification', docId: ID, requesterId: 'writer2', reason: 'Mise à jour', description: '' }));
     const [req] = await db().select().from(s.changeRequests);
     const res = await db().transaction((tx) => applyChangeDecision(tx, req.id, { accepted: true, ecoRef: 'ECO-2026-020', modifierId: 'writer' }, 'vigie'));
     expect(res).toMatchObject({ status: 'accepted', revision: 'B' });

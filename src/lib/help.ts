@@ -59,7 +59,7 @@ export const HELP: Help = {
         msg('The Revisions tab lists the versions, their author, date and SHA-256 fingerprint.'),
       ],
       notes: [
-        msg('You need the “Upload” permission and a place in the drafting circle: owner, designated author, records managers. If someone uploaded in the meantime, the upload is refused: reload the record.'),
+        msg('You need the “Upload” permission and to hold the modification: only its holder uploads and requests approval. A member of the drafting circle takes a modification nobody holds; a records manager may force its release. To work on the file with others, share it outside Codex (a OneDrive Codex does not manage).'),
       ],
     },
     {

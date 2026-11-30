@@ -190,7 +190,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "superseded",
    "disposition": "archive",
-   "basis": "Usage gouvernance : version remplacée conservée 10 ans puis versement aux archives historiques (ISO 9001 §5.2, §7.5.3)"
+   "basis": "Aucune durée légale de conservation. Usage gouvernance : version remplacée conservée 10 ans puis versement aux archives historiques (ISO 9001 §5.2, §7.5.3)"
   },
   "confAllowed": [
    "public",
@@ -238,7 +238,7 @@ export const TYPES: RegistryType[] = [
    "years": 3,
    "trigger": "superseded",
    "disposition": "review",
-   "basis": "Valeur Keystone : remplacé + 3 ans (cycle de certification ISO 9001, §7.5.3 durée fixée par l'organisme)"
+   "basis": "Aucune durée légale de conservation. Valeur Keystone : remplacé + 3 ans (cycle de certification ISO 9001, §7.5.3 durée fixée par l'organisme)"
   },
   "confAllowed": [
    "restreint",
@@ -282,7 +282,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "permanent",
    "disposition": "permanent",
-   "basis": "Usage : PV d'instances et journaux de décisions conservés à titre permanent (cf. registres C. com. R225-22, R225-106)"
+   "basis": "Aucune durée légale de conservation. Texte : C. com. R225-22 (registre des PV du conseil), R225-106 (registre des PV d’assemblée). À confirmer par le juriste. Usage : PV d'instances et journaux de décisions conservés à titre permanent (cf. registres C. com. R225-22, R225-106)"
   },
   "confAllowed": [
    "interne",
@@ -324,7 +324,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "creation",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : 5 ans (prescription commerciale, C. com. L110-4)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) (C. com. L110-4). Valeur Keystone : 5 ans (prescription commerciale, C. com. L110-4)"
   },
   "confAllowed": [
    "restreint",
@@ -365,7 +365,7 @@ export const TYPES: RegistryType[] = [
    "years": 3,
    "trigger": "superseded",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : remplacé + 3 ans (ISO 9001 §7.5.3) ; les formulaires remplis relèvent de REC"
+   "basis": "Aucune durée légale de conservation. Valeur Keystone : remplacé + 3 ans (ISO 9001 §7.5.3) ; les formulaires remplis relèvent de REC"
   },
   "confAllowed": [
    "restreint",
@@ -404,7 +404,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "creation",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : 10 ans (ISO 9001 §9.2.2 et §7.5.3, durée fixée par l'organisme)"
+   "basis": "Aucune durée légale de conservation. Valeur Keystone : 10 ans (ISO 9001 §9.2.2 et §7.5.3, durée fixée par l'organisme)"
   },
   "confAllowed": [
    "restreint",
@@ -442,7 +442,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "creation",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : 10 ans (ISO 9001 §10.2.2 ; responsabilité du fait des produits, C. civ. 1245-15)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 10 ans (prescription) (C. civ. 1245-15). Valeur Keystone : 10 ans (ISO 9001 §10.2.2 ; responsabilité du fait des produits, C. civ. 1245-15)"
   },
   "confAllowed": [
    "restreint",
@@ -488,7 +488,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "creation",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : 10 ans (ISO 9001 §7.5.3 ; C. civ. 1245-15 et 1792-4-1)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 10 ans (prescription) (C. civ. 1245-15 ; C. civ. 1792-4-1). Valeur Keystone : 10 ans (ISO 9001 §7.5.3 ; C. civ. 1245-15 et 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -555,7 +555,7 @@ export const TYPES: RegistryType[] = [
    "years": 40,
    "trigger": "creation",
    "disposition": "destroy",
-   "basis": "C. trav. L4121-3-1 et R4121-4 : DUERP et versions successives conservés 40 ans ; usage étendu aux incidents et CAPA"
+   "basis": "Durée légale : 40 ans (DUERP et ses versions), à compter de : chaque version (C. trav. L4121-3-1). C. trav. L4121-3-1 et R4121-4 : DUERP et versions successives conservés 40 ans ; usage étendu aux incidents et CAPA"
   },
   "confAllowed": [
    "restreint",
@@ -600,7 +600,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "superseded",
    "disposition": "destroy",
-   "basis": "ISO 9001 §8.5.1 et §7.5.3 (durée fixée par l'organisme) ; usage : remplacé + 5 ans (C. com. L110-4)"
+   "basis": "Aucune durée légale de conservation. ISO 9001 §8.5.1 et §7.5.3 (durée fixée par l'organisme) ; usage : remplacé + 5 ans (C. com. L110-4)"
   },
   "confAllowed": [
    "restreint",
@@ -646,10 +646,10 @@ export const TYPES: RegistryType[] = [
    "resp_departement"
   ],
   "retention": {
-   "years": null,
+   "years": 5,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Durée de vie de l'équipement (ISO 9001 §7.1.5 étalonnage) ; vérifications réglementaires 5 ans min. (C. trav. D4711-3)"
+   "basis": "Durée légale : 5 ans au moins (vérifications réglementaires), à compter de : date du rapport de vérification (C. trav. D4711-3). Fin de vie de l'équipement + 5 ans : le dernier rapport de vérification reste 5 ans (C. trav. D4711-3) ; étalonnage ISO 9001 §7.1.5"
   },
   "confAllowed": [
    "restreint",
@@ -698,7 +698,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "employee_departure",
    "disposition": "destroy",
-   "basis": "C. trav. R1221-26 (registre du personnel : 5 ans après départ) ; prescription 5 ans (C. civ. 2224, C. trav. L1134-5)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) (C. civ. 2224 ; C. trav. L1134-5). À confirmer par le juriste. C. trav. R1221-26 (registre du personnel : 5 ans après départ) ; prescription 5 ans (C. civ. 2224, C. trav. L1134-5)"
   },
   "confAllowed": [
    "restreint",
@@ -773,7 +773,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "employee_departure",
    "disposition": "destroy",
-   "basis": "Pièces justificatives du dossier du personnel déposées par Cursus (demande « lot 16 ») : durée de chaque catégorie dans src/lib/records.ts, à confirmer par le DPO ; par défaut C. trav. R1221-26 (5 ans après départ) et prescription 5 ans (C. civ. 2224, C. trav. L1134-5)"
+   "basis": "Durée légale par catégorie (docs/conservation-legale.md) : frais et OPCO 10 ans (C. com. L123-22, date calculée par Cursus) ; autres catégories à confirmer (juriste, DPO). Pièces justificatives du dossier du personnel déposées par Cursus (demande « lot 16 ») : durée de chaque catégorie dans src/lib/records.ts, à confirmer par le DPO ; par défaut C. trav. R1221-26 (5 ans après départ) et prescription 5 ans (C. civ. 2224, C. trav. L1134-5)"
   },
   "confAllowed": [
    "confidentiel",
@@ -826,7 +826,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "fiscal_year_end",
    "disposition": "destroy",
-   "basis": "C. com. L123-22 (10 ans à compter de la clôture de l'exercice) ; LPF L102 B (6 ans)"
+   "basis": "Durée légale : 10 ans, à compter de : clôture de l’exercice (C. com. L123-22 ; LPF L102 B (6 ans)). C. com. L123-22 (10 ans à compter de la clôture de l'exercice) ; LPF L102 B (6 ans)"
   },
   "confAllowed": [
    "restreint",
@@ -875,7 +875,7 @@ export const TYPES: RegistryType[] = [
    "years": 3,
    "trigger": "superseded",
    "disposition": "destroy",
-   "basis": "ISO/IEC 27001 §7.5 et ISO 9001 §7.5.3 (durée fixée par l'organisme) ; usage remplacé + 3 ans, aligné sur PRO"
+   "basis": "Aucune durée légale de conservation. ISO/IEC 27001 §7.5 et ISO 9001 §7.5.3 (durée fixée par l'organisme) ; usage remplacé + 3 ans, aligné sur PRO"
   },
   "confAllowed": [
    "restreint",
@@ -923,7 +923,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "superseded",
    "disposition": "destroy",
-   "basis": "Usage : preuve de la règlementation applicable lors de la conception, couvre la décennale (C. civ. 1792-4-1)"
+   "basis": "Aucune durée légale de conservation. Usage : preuve de la règlementation applicable lors de la conception, couvre la décennale (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "public",
@@ -980,7 +980,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "expiry",
    "disposition": "review",
-   "basis": "Usage : fin de validité + 10 ans ; ICPE : revue avant destruction (C. env. L152-1, prescription 30 ans)"
+   "basis": "Aucune durée légale de conservation. À confirmer par le juriste. Usage : fin de validité + 10 ans ; ICPE : revue avant destruction (C. env. L152-1, prescription 30 ans)"
   },
   "confAllowed": [
    "restreint",
@@ -1025,7 +1025,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "superseded",
    "disposition": "destroy",
-   "basis": "Usage : preuve de la norme applicable lors de la conception, couvre la décennale (C. civ. 1792-4-1)"
+   "basis": "Aucune durée légale de conservation. Usage : preuve de la norme applicable lors de la conception, couvre la décennale (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -1079,7 +1079,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "contract_end",
    "disposition": "review",
-   "basis": "Valeur Keystone : fin du contrat + 10 ans (C. com. L110-4 et L123-22 ; C. civ. 1792-4-3)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) ; 10 ans pour une pièce justificative comptable (C. com. L110-4 ; C. com. L123-22 ; C. civ. 1792-4-3). Valeur Keystone : fin du contrat + 10 ans (C. com. L110-4 et L123-22 ; C. civ. 1792-4-3)"
   },
   "confAllowed": [
    "restreint",
@@ -1128,7 +1128,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "creation",
    "disposition": "review",
-   "basis": "Prescription commerciale 5 ans (C. com. L110-4) et décennale (C. civ. 1792-4-3) ; usage 10 ans, revue avant destruction"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) (C. com. L110-4 ; C. civ. 2224). Prescription commerciale 5 ans (C. com. L110-4) et décennale (C. civ. 1792-4-3) ; usage 10 ans, revue avant destruction"
   },
   "confAllowed": [
    "restreint",
@@ -1182,7 +1182,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Durée de vie de l'équipement (exploitation, maintenance) ; fiches de données de sécurité : REACH art. 36 (10 ans)"
+   "basis": "Durée légale : 10 ans pour une fiche de données de sécurité, à compter de : dernière utilisation de la substance (Règl. (CE) 1907/2006 (REACH) art. 36). À confirmer par le juriste. Durée de vie de l'équipement (exploitation, maintenance) ; fiches de données de sécurité : REACH art. 36 (10 ans)"
   },
   "confAllowed": [
    "public",
@@ -1224,7 +1224,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Traçabilité produit : 10 ans après réception (C. civ. 1245-15 et 1792-4-1) ; aligné sur CER et COC"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 10 ans (prescription) (C. civ. 1245-15 ; C. civ. 1792-4-1). Traçabilité produit : 10 ans après réception (C. civ. 1245-15 et 1792-4-1) ; aligné sur CER et COC"
   },
   "confAllowed": [
    "restreint",
@@ -1257,7 +1257,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Valeur Keystone : 10 ans, comptés depuis la réception (Dir. 2014/68/UE ; C. civ. 1245-15)"
+   "basis": "Durée légale : 10 ans (documentation technique), à compter de : mise sur le marché de l’équipement (Dir. 2014/68/UE art. 6 §3). Valeur Keystone : 10 ans, comptés depuis la réception (Dir. 2014/68/UE ; C. civ. 1245-15)"
   },
   "confAllowed": [
    "restreint",
@@ -1299,7 +1299,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Valeur Keystone : 10 ans après mise sur le marché ou réception (Dir. 2006/42/CE ann. VII, Dir. 2014/68/UE)"
+   "basis": "Durée légale : 10 ans, à compter de : mise sur le marché (dernière unité) (Dir. 2006/42/CE ann. VII ; Dir. 2014/68/UE art. 6 §3). Valeur Keystone : 10 ans après mise sur le marché ou réception (Dir. 2006/42/CE ann. VII, Dir. 2014/68/UE)"
   },
   "confAllowed": [
    "restreint",
@@ -1344,7 +1344,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "creation",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : 5 ans (prescription commerciale, C. com. L110-4)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) (C. com. L110-4). Valeur Keystone : 5 ans (prescription commerciale, C. com. L110-4)"
   },
   "confAllowed": [
    "restreint",
@@ -1400,7 +1400,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "fiscal_year_end",
    "disposition": "destroy",
-   "basis": "C. com. L123-22 (pièces justificatives : 10 ans après clôture) ; LPF L102 B (6 ans)"
+   "basis": "Durée légale : 10 ans (factures, commandes, bons de livraison), à compter de : clôture de l’exercice (C. com. L123-22 ; LPF L102 B (6 ans)). C. com. L123-22 (pièces justificatives : 10 ans après clôture) ; LPF L102 B (6 ans)"
   },
   "confAllowed": [
    "restreint",
@@ -1452,7 +1452,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "creation",
    "disposition": "review",
-   "basis": "Usage aligné sur AUD et REC : 10 ans (ISO 9001 §7.5.3) ; revue avant destruction (litiges, expertises)"
+   "basis": "Aucune durée légale de conservation. Usage aligné sur AUD et REC : 10 ans (ISO 9001 §7.5.3) ; revue avant destruction (litiges, expertises)"
   },
   "confAllowed": [
    "restreint",
@@ -1517,7 +1517,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Dossier projet : 10 ans après réception ou clôture (C. civ. 1792-4-3 ; C. com. L110-4)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 10 ans (prescription) (C. civ. 1792-4-3 ; C. com. L110-4). Dossier projet : 10 ans après réception ou clôture (C. civ. 1792-4-3 ; C. com. L110-4)"
   },
   "confAllowed": [
    "restreint",
@@ -1562,7 +1562,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Dossier projet : 10 ans après réception ou clôture (C. civ. 1792-4-3 ; C. com. L110-4)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 10 ans (prescription) (C. civ. 1792-4-3 ; C. com. L110-4). Dossier projet : 10 ans après réception ou clôture (C. civ. 1792-4-3 ; C. com. L110-4)"
   },
   "confAllowed": [
    "restreint",
@@ -1611,7 +1611,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Dossier projet : 10 ans après clôture (réclamations, C. civ. 1792-4-3 ; coûts, C. com. L123-22)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 10 ans (prescription) ; 10 ans pour les pièces de coûts (C. civ. 1792-4-3 ; C. com. L123-22). Dossier projet : 10 ans après clôture (réclamations, C. civ. 1792-4-3 ; coûts, C. com. L123-22)"
   },
   "confAllowed": [
    "restreint",
@@ -1656,7 +1656,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "project_end",
    "disposition": "destroy",
-   "basis": "Usage : prescription 5 ans après clôture (C. com. L110-4) ; la synthèse est reprise dans CLO"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) (C. com. L110-4). Usage : prescription 5 ans après clôture (C. com. L110-4) ; la synthèse est reprise dans CLO"
   },
   "confAllowed": [
    "restreint",
@@ -1699,7 +1699,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Données d'entrée de conception : durée de vie de l'ouvrage (ISO 9001 §8.3.3) ; a minima décennale (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Données d'entrée de conception : durée de vie de l'ouvrage (ISO 9001 §8.3.3) ; a minima décennale (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -1737,7 +1737,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -1770,7 +1770,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -1802,7 +1802,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -1849,7 +1849,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Durée de vie de l'ouvrage (ISO 9001 §8.3.5) ; a minima décennale (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Durée de vie de l'ouvrage (ISO 9001 §8.3.5) ; a minima décennale (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -1883,7 +1883,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -1917,7 +1917,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -1952,7 +1952,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -1991,7 +1991,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -2045,7 +2045,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -2087,7 +2087,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Valeur Keystone : durée de vie de l'installation (ISO 9001 §8.3) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -2133,7 +2133,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "project_end",
    "disposition": "destroy",
-   "basis": "Prescription commerciale 5 ans (C. com. L110-4) ; ISO 9001 §8.4.1 (évaluation et sélection des prestataires)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) (C. com. L110-4). Prescription commerciale 5 ans (C. com. L110-4) ; ISO 9001 §8.4.1 (évaluation et sélection des prestataires)"
   },
   "confAllowed": [
    "restreint",
@@ -2175,7 +2175,7 @@ export const TYPES: RegistryType[] = [
    "years": 3,
    "trigger": "creation",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : 3 ans ; le devis retenu est conservé avec la commande (PO)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) ; le devis retenu suit la commande (10 ans) (C. com. L110-4 ; C. com. L123-22). À confirmer par le juriste. Valeur Keystone : 3 ans ; le devis retenu est conservé avec la commande (PO)"
   },
   "confAllowed": [
    "restreint",
@@ -2208,7 +2208,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "fiscal_year_end",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : 10 ans (C. com. L123-22, à compter de la clôture de l'exercice)"
+   "basis": "Durée légale : 10 ans, à compter de : clôture de l’exercice (C. com. L123-22). Valeur Keystone : 10 ans (C. com. L123-22, à compter de la clôture de l'exercice)"
   },
   "confAllowed": [
    "restreint",
@@ -2254,7 +2254,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "contract_end",
    "disposition": "review",
-   "basis": "Avenants et ordres de changement suivent le contrat : fin + 10 ans (aligné sur CTR ; C. com. L110-4, L123-22)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) ; 10 ans pour une pièce justificative comptable (C. com. L110-4 ; C. com. L123-22). Avenants et ordres de changement suivent le contrat : fin + 10 ans (aligné sur CTR ; C. com. L110-4, L123-22)"
   },
   "confAllowed": [
    "restreint",
@@ -2304,7 +2304,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Garantie décennale : 10 ans après réception (C. civ. 1792 et 1792-4-1)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 10 ans (prescription) (C. civ. 1792-4-1). Garantie décennale : 10 ans après réception (C. civ. 1792 et 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -2351,7 +2351,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Garantie décennale : 10 ans après réception (C. civ. 1792-4-1) ; ISO 9001 §8.6 ; aligné sur RPT"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Garantie décennale : 10 ans après réception (C. civ. 1792-4-1) ; ISO 9001 §8.6 ; aligné sur RPT"
   },
   "confAllowed": [
    "restreint",
@@ -2397,7 +2397,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Valeur Keystone : 10 ans, comptés depuis la réception (C. civ. 1792-4-1 ; ISO 9001 §8.6)"
+   "basis": "Durée légale : 10 ans (dossier technique de la machine), à compter de : fabrication de la dernière unité (Dir. 2006/42/CE ann. VII). Valeur Keystone : 10 ans, comptés depuis la réception (C. civ. 1792-4-1 ; ISO 9001 §8.6)"
   },
   "confAllowed": [
    "restreint",
@@ -2438,7 +2438,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "project_end",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : projet + 5 ans (prescription de droit commun, C. civ. 2224)"
+   "basis": "Aucune durée légale de conservation. À confirmer par le juriste. Valeur Keystone : projet + 5 ans (prescription de droit commun, C. civ. 2224)"
   },
   "confAllowed": [
    "restreint",
@@ -2477,7 +2477,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "project_end",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : projet + 5 ans (plan de prévention C. trav. R4512-6 s. ; prescription C. civ. 2224)"
+   "basis": "Aucune durée légale de conservation. Texte : C. trav. R4512-6 s. (plan de prévention). À confirmer par le juriste. Valeur Keystone : projet + 5 ans (plan de prévention C. trav. R4512-6 s. ; prescription C. civ. 2224)"
   },
   "confAllowed": [
    "restreint",
@@ -2507,7 +2507,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "project_end",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : projet + 5 ans (preuve d'exécution ; prescription C. civ. 2224)"
+   "basis": "Aucune durée légale de conservation. Valeur Keystone : projet + 5 ans (preuve d'exécution ; prescription C. civ. 2224)"
   },
   "confAllowed": [
    "restreint",
@@ -2549,7 +2549,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "creation",
    "disposition": "destroy",
-   "basis": "Valeur Keystone : 5 ans (prescription commerciale, C. com. L110-4)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) (C. com. L110-4). Valeur Keystone : 5 ans (prescription commerciale, C. com. L110-4)"
   },
   "confAllowed": [
    "restreint",
@@ -2595,7 +2595,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Réserves et dossier de transfert : 10 ans après réception (C. civ. 1792-4-1 ; parfait achèvement C. civ. 1792-6)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 10 ans (prescription) (C. civ. 1792-4-1 ; C. civ. 1792-6). Réserves et dossier de transfert : 10 ans après réception (C. civ. 1792-4-1 ; parfait achèvement C. civ. 1792-6)"
   },
   "confAllowed": [
    "restreint",
@@ -2632,7 +2632,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "creation",
    "disposition": "review",
-   "basis": "Valeur Keystone : 10 ans à compter du PV de réception, point de départ de la décennale (C. civ. 1792-4-1)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 10 ans (prescription) (C. civ. 1792-4-1). Valeur Keystone : 10 ans à compter du PV de réception, point de départ de la décennale (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -2674,7 +2674,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "asset_life",
    "disposition": "review",
-   "basis": "Valeur Keystone : durée de vie de l'ouvrage (DOE, DIUO) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
+   "basis": "Durée légale : durée de vie de l’ouvrage (DIUO) ; 10 ans pour la notice d’une machine, à compter de : réception / fabrication (C. trav. R4532-95 s. (DIUO) ; Dir. 2006/42/CE ann. VII). À confirmer par le juriste. Valeur Keystone : durée de vie de l'ouvrage (DOE, DIUO) ; a minima 10 ans après réception (C. civ. 1792-4-1)"
   },
   "confAllowed": [
    "restreint",
@@ -2720,7 +2720,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "archive",
-   "basis": "Usage : mémoire du projet (REX, index d'archivage), versement aux archives historiques après 10 ans"
+   "basis": "Aucune durée légale de conservation. Usage : mémoire du projet (REX, index d'archivage), versement aux archives historiques après 10 ans"
   },
   "confAllowed": [
    "restreint",
@@ -2764,7 +2764,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Conventions de financement (ex. Horizon Europe : 5 ans après solde) ; justificatifs CIR (LPF L102 B) ; usage 10 ans"
+   "basis": "Durée légale : 6 ans pour les justificatifs du crédit d’impôt recherche, à compter de : dernière opération (LPF L102 B). Conventions de financement (ex. Horizon Europe : 5 ans après solde) ; justificatifs CIR (LPF L102 B) ; usage 10 ans"
   },
   "confAllowed": [
    "restreint",
@@ -2809,7 +2809,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "archive",
-   "basis": "Usage recherche : 10 ans après fin du programme puis versement aux archives historiques"
+   "basis": "Aucune durée légale de conservation. Usage recherche : 10 ans après fin du programme puis versement aux archives historiques"
   },
   "confAllowed": [
    "restreint",
@@ -2852,7 +2852,7 @@ export const TYPES: RegistryType[] = [
    "years": 6,
    "trigger": "project_end",
    "disposition": "destroy",
-   "basis": "Justificatifs CIR (état de l'art) : LPF L102 B (6 ans)"
+   "basis": "Durée légale : 6 ans (justificatifs CIR), à compter de : dernière opération (LPF L102 B). Justificatifs CIR (état de l'art) : LPF L102 B (6 ans)"
   },
   "confAllowed": [
    "restreint",
@@ -2895,7 +2895,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Usage : appui aux dépôts PI et à la liberté d'exploitation ; justificatifs CIR (LPF L102 B) ; 10 ans"
+   "basis": "Durée légale : 6 ans (justificatifs CIR), à compter de : dernière opération (LPF L102 B). Usage : appui aux dépôts PI et à la liberté d'exploitation ; justificatifs CIR (LPF L102 B) ; 10 ans"
   },
   "confAllowed": [
    "interne",
@@ -2938,7 +2938,7 @@ export const TYPES: RegistryType[] = [
    "years": 15,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Usage intégrité scientifique : 10 à 15 ans ; nécessaires à l'interprétation des données brutes (aligné sur DBR)"
+   "basis": "Aucune durée légale de conservation. Usage intégrité scientifique : 10 à 15 ans ; nécessaires à l'interprétation des données brutes (aligné sur DBR)"
   },
   "confAllowed": [
    "restreint",
@@ -2983,7 +2983,7 @@ export const TYPES: RegistryType[] = [
    "years": 15,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Usage intégrité scientifique : 10 à 15 ans ; nécessaires à l'interprétation des données brutes (aligné sur DBR)"
+   "basis": "Aucune durée légale de conservation. Usage intégrité scientifique : 10 à 15 ans ; nécessaires à l'interprétation des données brutes (aligné sur DBR)"
   },
   "confAllowed": [
    "restreint",
@@ -3030,7 +3030,7 @@ export const TYPES: RegistryType[] = [
    "years": 15,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Usage recherche : 10 à 15 ans (cahiers de laboratoire, données brutes) ; preuve d'antériorité (CPI L613-7)"
+   "basis": "Aucune durée légale de conservation. Usage recherche : 10 à 15 ans (cahiers de laboratoire, données brutes) ; preuve d'antériorité (CPI L613-7)"
   },
   "confAllowed": [
    "restreint",
@@ -3074,7 +3074,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Usage recherche : 10 ans (reproductibilité, intégrité scientifique)"
+   "basis": "Aucune durée légale de conservation. Usage recherche : 10 ans (reproductibilité, intégrité scientifique)"
   },
   "confAllowed": [
    "restreint",
@@ -3118,7 +3118,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Usage recherche : 10 ans (reproductibilité ; justificatifs CIR, LPF L102 B)"
+   "basis": "Durée légale : 6 ans (justificatifs CIR), à compter de : dernière opération (LPF L102 B). Usage recherche : 10 ans (reproductibilité ; justificatifs CIR, LPF L102 B)"
   },
   "confAllowed": [
    "restreint",
@@ -3162,7 +3162,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "project_end",
    "disposition": "review",
-   "basis": "Usage recherche : 10 ans (reproductibilité, traçabilité des hypothèses)"
+   "basis": "Aucune durée légale de conservation. Usage recherche : 10 ans (reproductibilité, traçabilité des hypothèses)"
   },
   "confAllowed": [
    "restreint",
@@ -3208,7 +3208,7 @@ export const TYPES: RegistryType[] = [
    "years": 5,
    "trigger": "expiry",
    "disposition": "review",
-   "basis": "Durée de protection : brevet 20 ans (CPI L611-2) + 5 ans (prescription contrefaçon, CPI L615-8) ; secret des affaires (C. com. L151-1)"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans après la fin de la protection (prescription de la contrefaçon) (CPI L611-2 (20 ans) ; CPI L615-8 (5 ans)). Durée de protection : brevet 20 ans (CPI L611-2) + 5 ans (prescription contrefaçon, CPI L615-8) ; secret des affaires (C. com. L151-1)"
   },
   "confAllowed": [
    "confidentiel",
@@ -3260,7 +3260,7 @@ export const TYPES: RegistryType[] = [
    "years": null,
    "trigger": "permanent",
    "disposition": "permanent",
-   "basis": "Usage : patrimoine scientifique, conservation permanente (état de la technique, CPI L611-11)"
+   "basis": "Aucune durée légale de conservation. Usage : patrimoine scientifique, conservation permanente (état de la technique, CPI L611-11)"
   },
   "confAllowed": [
    "public",
@@ -3306,7 +3306,7 @@ export const TYPES: RegistryType[] = [
    "years": 10,
    "trigger": "contract_end",
    "disposition": "review",
-   "basis": "Accords de collaboration : fin + 10 ans (aligné sur CTR, C. com. L110-4) ; Horizon Europe : 5 ans après solde"
+   "basis": "Aucune durée légale de conservation ; preuve pendant la prescription : 5 ans (prescription) (C. com. L110-4). Accords de collaboration : fin + 10 ans (aligné sur CTR, C. com. L110-4) ; Horizon Europe : 5 ans après solde"
   },
   "confAllowed": [
    "public",

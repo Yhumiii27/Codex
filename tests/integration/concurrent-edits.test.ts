@@ -6,7 +6,7 @@ import { addWorkingVersion, createDocument, recordReview, requestChange, request
 import { getCtx } from '@/lib/context';
 import { audit, refreshHeadline } from '@/lib/lifecycle';
 import { getDoc as getDocView } from '@/lib/queries';
-import { addDoc, baseOf, fixClock, getDoc, getRevision, journalOf, revisionStatuses, setClock, setupDb, viewOf } from '../support/db';
+import { addDoc, baseOf, fixClock, holdBy, getDoc, getRevision, journalOf, revisionStatuses, setClock, setupDb, viewOf } from '../support/db';
 import type { Person } from '../support/fixtures';
 import { actAs } from '../support/session';
 import { translatorFor } from '@/i18n';
@@ -171,6 +171,8 @@ describe('updateMeta from an outdated view', () => {
     const COR = 'COR-QUA-0001'; // no approval step: in force as soon as requested
     await addDoc(db(), { id: COR, typeCode: 'COR', revisions: [{ letter: 'A', status: 'draft', versions: ['owner'] }] });
     const seen = await viewOf(db(), COR);
+    // The records manager holds the modification (O-12): only its holder requests approval.
+    await holdBy(db(), COR, 'manager');
     actAs('manager');
     expect(await requestValidation(COR, null, await baseOf(db(), COR))).toMatchObject({ ok: true });
     expect(await revisionStatuses(db(), COR)).toEqual({ A: 'in_force' });
@@ -255,18 +257,21 @@ describe('setReaders from an outdated view', () => {
 });
 
 describe('addWorkingVersion from an outdated view (D-12)', () => {
+  // Only the holder of the modification uploads (O-12): the outdated dialog is their other tab.
   it('refuses an upload whose dialog missed a later working version, naming it and its author', async () => {
     await addDoc(db(), { id: ID, revisions: [{ letter: 'A', status: 'draft', versions: ['owner'] }] });
-    const seen = await viewOf(db(), ID); // both dialogs show A.1 as the last version
+    const seen = await viewOf(db(), ID); // both tabs show A.1 as the last version
     expect(await upload('owner', seen)).toMatchObject({ ok: true });
     const stored = readdirSync(FILES_DIR).length;
-    expect(await upload('manager', seen)).toEqual(workingStale('A.2', 'owner'));
+    expect(await upload('owner', seen)).toEqual(workingStale('A.2', 'owner'));
     expect(await versions()).toEqual([['A.1', 'owner'], ['A.2', 'owner']]);
     // Refused before the file went to the store: nothing is left behind.
     expect(readdirSync(FILES_DIR)).toHaveLength(stored);
     // Reloaded, the dialog starts from A.2: A.3 is added and both are kept.
-    expect(await upload('manager', await viewOf(db(), ID))).toMatchObject({ ok: true });
-    expect(await versions()).toEqual([['A.1', 'owner'], ['A.2', 'owner'], ['A.3', 'manager']]);
+    expect(await upload('owner', await viewOf(db(), ID))).toMatchObject({ ok: true });
+    expect(await versions()).toEqual([['A.1', 'owner'], ['A.2', 'owner'], ['A.3', 'owner']]);
+    // Someone else of the drafting circle never uploads while the owner holds the modification.
+    expect(await upload('manager', await viewOf(db(), ID))).toMatchObject({ ok: false });
   });
 
   it('checks again in the transaction: a version uploaded while the file was being stored wins, the file is removed', async () => {
@@ -275,11 +280,11 @@ describe('addWorkingVersion from an outdated view (D-12)', () => {
     const stored = readdirSync(FILES_DIR).length;
     meanwhileBeforeWrite(async () => {
       expect(await upload('owner', seen)).toMatchObject({ ok: true });
-      actAs('manager');
+      actAs('owner');
     });
-    expect(await upload('manager', seen)).toEqual(workingStale('A.2', 'owner'));
+    expect(await upload('owner', seen)).toEqual(workingStale('A.2', 'owner'));
     expect(await versions()).toEqual([['A.1', 'owner'], ['A.2', 'owner']]);
-    // The owner's A.2 is stored; the manager's file, stored before the transaction, is removed.
+    // The A.2 of the first tab is stored; the file of the second, stored before the transaction, is removed.
     expect(readdirSync(FILES_DIR)).toHaveLength(stored + 1);
   });
 
@@ -289,7 +294,7 @@ describe('addWorkingVersion from an outdated view (D-12)', () => {
     const seen = await viewOf(db(), ID);
     expect(seen.baseVersion).toBe('0');
     expect(await upload('owner', seen)).toMatchObject({ ok: true });
-    expect(await upload('manager', seen)).toEqual(workingStale('A.1', 'owner'));
+    expect(await upload('owner', seen)).toEqual(workingStale('A.1', 'owner'));
     expect(await versions()).toEqual([['A.1', 'owner']]);
   });
 
@@ -320,9 +325,9 @@ describe('addWorkingVersion from an outdated view (D-12)', () => {
 describe('requestValidation from an outdated view', () => {
   it('does not start the circuit on a working version uploaded since the dialog opened, and names it', async () => {
     await addDoc(db(), { id: ID, revisions: [{ letter: 'A', status: 'in_force', versions: ['owner'] }, { letter: 'B', status: 'draft', modifierId: 'writer', versions: ['writer'] }] });
-    const seen = await baseOf(db(), ID); // the owner opens « Demander la validation » on B.1
+    const seen = await baseOf(db(), ID); // the holder opens « Demander la validation » on B.1 in one tab
     expect(await upload('writer', await viewOf(db(), ID))).toMatchObject({ ok: true });
-    actAs('owner');
+    actAs('writer');
     expect(await requestValidation(ID, null, seen)).toEqual(validateStale('B.2', 'writer'));
     expect(await revisionStatuses(db(), ID)).toEqual({ A: 'in_force', B: 'draft' });
     expect(await db().select().from(s.workflows)).toEqual([]);
@@ -333,11 +338,11 @@ describe('requestValidation from an outdated view', () => {
 
   it('does not put in force at once, for a type without approval, a version its requester has not seen', async () => {
     const COR = 'COR-QUA-0001';
-    await addDoc(db(), { id: COR, typeCode: 'COR', revisions: [{ letter: 'A', status: 'draft', versions: ['owner'] }] });
+    await addDoc(db(), { id: COR, typeCode: 'COR', revisions: [{ letter: 'A', status: 'draft', holderId: 'manager', versions: ['owner'] }] });
     const seen = await baseOf(db(), COR);
-    expect(await upload('owner', await viewOf(db(), COR), COR)).toMatchObject({ ok: true });
+    expect(await upload('manager', await viewOf(db(), COR), COR)).toMatchObject({ ok: true });
     actAs('manager');
-    expect(await requestValidation(COR, null, seen)).toEqual(validateStale('A.2', 'owner'));
+    expect(await requestValidation(COR, null, seen)).toEqual(validateStale('A.2', 'manager'));
     expect(await revisionStatuses(db(), COR)).toEqual({ A: 'draft' });
   });
 

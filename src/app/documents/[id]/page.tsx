@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/shell/PageHeader';
 import { HStepper, VStepper } from '@/components/ui/Stepper';
 import { getDb } from '@/db';
 import { ActionButton, ActionLink, DialogButton, ShareButton } from '@/components/ui/client';
+import { holdActions, holdIssue, holdIssueText, isHeldStatus, modificationInProgressText } from '@/lib/modification';
 import { canRead, mayEditLinks, mayGetApprovalRecord, mayLinkTemplate, mayManageRetention, mayRecordReview, maySetRetentionEvent, mayWorkOnDraft, openRevisionView, readerMaySeeRevision, readerMaySeeVersion, readersApply } from '@/lib/access';
 import { releaseHold, removeDocLink } from '@/lib/actions';
 import { isFinalStatus, TEMPLATE_TYPE } from '@/lib/codes';
@@ -161,7 +162,13 @@ export default async function DocumentPage({ params, searchParams }: PageProps<'
   const changeLock = lock ?? (pending ? `${tr('A request is already pending for this document.')} : ${pending.id}` : undefined);
   const drafting = circle && working?.status === 'draft' ? working : null;
   // The author Vigie designated for a change waiting for this revision sees it, but writes the next one (D-26).
-  const draftReserved = mayWorkOnDraft(ctx, doc, ix) ? undefined : tr('Reserved to the owner, the author of the revision in progress and records managers: the author designated for a waiting change will write the next revision');
+  const draftReserved = (mayWorkOnDraft(ctx, doc, ix) ? undefined : tr('Reserved to the owner, the author of the revision in progress and records managers: the author designated for a waiting change will write the next revision'))
+    // Only the holder of the modification uploads and requests approval (O-12, lib/modification.ts).
+    ?? (drafting ? (() => { const issue = holdIssue(ctx.user.id, drafting); return issue ? holdIssueText(tr, issue, drafting.holder, drafting.heldSinceF) : undefined; })() : undefined);
+  // The modification in progress (O-12): who holds it, and what the user may do about it, in the drafting circle only.
+  const held = circle && working && isHeldStatus(working.status) ? working : null;
+  const holdMay = held ? holdActions({ userId: ctx.user.id, recordsManager: ctx.seesAll, mayWork: mayWorkOnDraft(ctx, doc, ix), mayUpload: ctx.can('upload') }, held, !!inForce) : null;
+  const holdSpec = (action: 'take' | 'release' | 'force' | 'cancel') => held && ({ kind: 'modification', action, docId: doc.id, title: doc.title, letter: held.letter, holder: held.holder ?? undefined, since: held.heldSinceF || undefined } as const);
   const isOwner = ctx.seesAll || doc.ownerId === ctx.user.id;
   const type = ctx.typeByCode.get(doc.typeCode);
   // Retention (D-20): the type's rule next to the document's class when they differ, a derogation or a rule changed
@@ -203,7 +210,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<'
   const canWithdraw = !!doc.revInForce && doc.state !== 'obsolete';
   // The drafting circle is told what an acceptance would do while a revision is open; others know of no such revision.
   const changeBtn = (cls: string, style?: CSSProperties) => canChange && (
-    <DialogButton spec={{ kind: 'change', docId: doc.id, title: doc.title, change: 'modification', openRev: openRev ?? undefined }} className={cls} style={style} icon="pen" deniedTitle={changeLock ?? deny('edit')}>{tr('Request a change')}</DialogButton>
+    <DialogButton spec={{ kind: 'change', docId: doc.id, title: doc.title, change: 'modification', openRev: openRev ?? undefined }} className={cls} style={style} icon="pen" deniedTitle={changeLock ?? deny('edit') ?? (circle && working ? modificationInProgressText(tr, working, working.holder) : undefined)}>{tr('Request a change')}</DialogButton>
   );
   // A withdrawal may propose the document that replaces this one: an active one the user may read (lib/links.ts),
   // searched in the dialog (lib/queries.ts docCandidates).
@@ -393,6 +400,24 @@ export default async function DocumentPage({ params, searchParams }: PageProps<'
             </span>
           ) : <span>{tr('Vigie decision accepted, pending application')} ({awaiting.id}) : {waitL}.</span>}
           {graftBtn('btn btn-secondary', { flex: 'none', marginLeft: 'auto', fontSize: 12, padding: '5px 10px' })}
+        </div>
+      )}
+
+      {held && holdMay && (
+        <div className={styles.stateNotice} data-state="pending" role="note">
+          <Icon name="lock" size={16} style={{ flex: 'none' }} />
+          <span className={styles.noticeBody}>
+            <span>{held.holder
+              ? tr('Modification in progress (revision {letter}) held by {name} since {date}: only this person uploads the file and requests approval.', { letter: held.letter, name: held.holder, date: held.heldSinceF })
+              : tr('Modification in progress (revision {letter}) held by nobody: a member of the drafting circle takes it before uploading.', { letter: held.letter })}</span>
+            <span className={styles.noticeSub}>{tr('To work on the file with others, share it outside Codex (a OneDrive Codex does not manage); its holder uploads it back here.')}</span>
+          </span>
+          <span className={styles.noticeActions}>
+            {holdMay.take && <DialogButton spec={holdSpec('take')!} className="btn btn-secondary" style={smallBtn} deniedTitle={lock}>{tr('Take the modification')}</DialogButton>}
+            {holdMay.release && <DialogButton spec={holdSpec('release')!} className="btn btn-secondary" style={smallBtn} deniedTitle={lock}>{tr('Release the modification')}</DialogButton>}
+            {holdMay.force && <DialogButton spec={holdSpec('force')!} className="btn btn-secondary" style={smallBtn} deniedTitle={lock}>{tr('Force the release')}</DialogButton>}
+            {holdMay.cancel && <DialogButton spec={holdSpec('cancel')!} className="btn btn-secondary" style={smallBtn} deniedTitle={lock ?? deny('edit')}>{tr('Abandon the modification')}</DialogButton>}
+          </span>
         </div>
       )}
 

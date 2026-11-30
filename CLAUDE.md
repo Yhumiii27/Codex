@@ -81,6 +81,13 @@ numéro, sans les trancher à la place de l'utilisateur.
     cours et les gestionnaires documentaires.
 - **Circuits construits à partir des fonctions et du type de document.** Il n'y a pas d'« autorité d'approbation »
   unique.
+- **Une modification tenue par une seule personne** (O-12, D-34, 30 novembre 2026) : la révision ouverte d'un document
+  (une seule à la fois, index `revisions_one_open`) a un titulaire (`revisions.holder_id`, `src/lib/modification.ts`) ;
+  lui seul dépose une version de travail et demande la validation, gestionnaires compris ; aucune autre demande de
+  modification tant qu'elle est en cours ; fin à l'approbation, à l'annulation, par libération (titulaire) ou libération
+  forcée motivée (gestionnaire). Le travail à plusieurs se fait hors de Codex (OneDrive non géré).
+- **Conservation légale par type** (DPE-1, D-35) : `docs/conservation-legale.md` ; le fondement de chaque type commence
+  par sa nature (« Durée légale : … » / « Aucune durée légale … », `tests/unit/legal-retention.test.ts`).
 - **Demandes de modification (ECR/ECO) et obsolescence centralisées dans Vigie.** Les demandes partent de Codex pour
   les documents, de Keystone pour les sujets de projet.
 - **Conservation par type de document, selon les règles d'usage.** La migration de l'existant se fera par un code
