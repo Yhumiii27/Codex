@@ -354,6 +354,8 @@ export const documents = codex.table(
     index('documents_capex').on(t.capexCode).where(sql`${t.capexCode} is not null`),
     check('documents_review_months_check', sql`${t.reviewMonths} > 0`),
     check('documents_subject_matricule_check', sql`${t.subjectMatricule} IS NULL OR ${t.subjectMatricule} ~ '^(EMP-[0-9]{4,}|[IE][0-9]+)$'`),
+    // A record of the personnel file tied to nobody (OPCO file, lib/records.ts PERSONLESS_SUBTYPES, D-34) never names a person.
+    check('documents_record_subject_check', sql`${t.typeCode} <> 'DPE' OR ${t.subtype} IS DISTINCT FROM 'Pièce de dossier OPCO' OR ${t.subjectMatricule} IS NULL`),
     index('documents_subject').on(t.subjectMatricule).where(sql`${t.subjectMatricule} is not null`),
   ],
 );

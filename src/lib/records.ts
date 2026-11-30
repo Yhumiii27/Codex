@@ -41,6 +41,12 @@ export type RecordCategory = {
   retention: { years: number; trigger: RetentionTrigger; disposition: Disposition };
   /** The record may hold health data: its title stays neutral, its access the strictest. */
   health: boolean;
+  /**
+   * Whom the record is about: `person`, a person named by `subjectMatricule` (required); `none`, a record of the
+   * organisation tied to nobody (an OPCO training-funding file, owner's answer to Cursus's CU-037-Q1, 30 November 2026,
+   * D-34), which never carries a matricule.
+   */
+  subject: 'person' | 'none';
 };
 
 /**
@@ -48,22 +54,26 @@ export type RecordCategory = {
  * docs/RGPD.md § 5, all to be confirmed by the DPO). The sub-type of the record is the category's French label.
  */
 export const RECORD_CATEGORIES: readonly RecordCategory[] = [
-  { code: 'absence', label: { fr: 'Justificatif d’absence', en: 'Absence certificate' }, conf: 'tres_confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: true },
-  { code: 'identity', label: { fr: 'Passeport ou visa', en: 'Passport or visa' }, conf: 'tres_confidentiel', retention: { years: 0, trigger: 'employee_departure', disposition: 'destroy' }, health: false },
-  { code: 'vaccination', label: { fr: 'Carnet de vaccination', en: 'Vaccination record' }, conf: 'tres_confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: true },
-  { code: 'training_certificate', label: { fr: 'Attestation de formation', en: 'Training certificate' }, conf: 'confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: false },
-  { code: 'authorisation', label: { fr: 'Titre d’habilitation signé', en: 'Signed authorisation' }, conf: 'confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: false },
-  { code: 'travel', label: { fr: 'Pièce de dossier de déplacement', en: 'Business travel document' }, conf: 'confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: false },
-  { code: 'expense', label: { fr: 'Justificatif de note de frais', en: 'Expense receipt' }, conf: 'confidentiel', retention: { years: 0, trigger: 'expiry', disposition: 'destroy' }, health: false },
-  { code: 'expense_health', label: { fr: 'Justificatif de note de frais (accès restreint)', en: 'Expense receipt (restricted)' }, conf: 'tres_confidentiel', retention: { years: 0, trigger: 'expiry', disposition: 'destroy' }, health: true },
-  { code: 'personal_vehicle', label: { fr: 'Carte grise ou assurance du véhicule personnel', en: 'Personal vehicle registration or insurance' }, conf: 'confidentiel', retention: { years: 0, trigger: 'expiry', disposition: 'destroy' }, health: false },
-  { code: 'opco', label: { fr: 'Pièce de dossier OPCO', en: 'OPCO file document' }, conf: 'confidentiel', retention: { years: 0, trigger: 'expiry', disposition: 'destroy' }, health: false },
-  { code: 'interview_report', label: { fr: 'Compte rendu d’entretien signé', en: 'Signed interview report' }, conf: 'confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: false },
+  { code: 'absence', label: { fr: 'Justificatif d’absence', en: 'Absence certificate' }, conf: 'tres_confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: true, subject: 'person' },
+  { code: 'identity', label: { fr: 'Passeport ou visa', en: 'Passport or visa' }, conf: 'tres_confidentiel', retention: { years: 0, trigger: 'employee_departure', disposition: 'destroy' }, health: false, subject: 'person' },
+  { code: 'vaccination', label: { fr: 'Carnet de vaccination', en: 'Vaccination record' }, conf: 'tres_confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: true, subject: 'person' },
+  { code: 'training_certificate', label: { fr: 'Attestation de formation', en: 'Training certificate' }, conf: 'confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: false, subject: 'person' },
+  { code: 'authorisation', label: { fr: 'Titre d’habilitation signé', en: 'Signed authorisation' }, conf: 'confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: false, subject: 'person' },
+  { code: 'travel', label: { fr: 'Pièce de dossier de déplacement', en: 'Business travel document' }, conf: 'confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: false, subject: 'person' },
+  { code: 'expense', label: { fr: 'Justificatif de note de frais', en: 'Expense receipt' }, conf: 'confidentiel', retention: { years: 0, trigger: 'expiry', disposition: 'destroy' }, health: false, subject: 'person' },
+  { code: 'expense_health', label: { fr: 'Justificatif de note de frais (accès restreint)', en: 'Expense receipt (restricted)' }, conf: 'tres_confidentiel', retention: { years: 0, trigger: 'expiry', disposition: 'destroy' }, health: true, subject: 'person' },
+  { code: 'personal_vehicle', label: { fr: 'Carte grise ou assurance du véhicule personnel', en: 'Personal vehicle registration or insurance' }, conf: 'confidentiel', retention: { years: 0, trigger: 'expiry', disposition: 'destroy' }, health: false, subject: 'person' },
+  // An OPCO file funds a training action of the company (plan, session, apprenticeship), not one person: no matricule.
+  { code: 'opco', label: { fr: 'Pièce de dossier OPCO', en: 'OPCO file document' }, conf: 'confidentiel', retention: { years: 0, trigger: 'expiry', disposition: 'destroy' }, health: false, subject: 'none' },
+  { code: 'interview_report', label: { fr: 'Compte rendu d’entretien signé', en: 'Signed interview report' }, conf: 'confidentiel', retention: { years: 5, trigger: 'employee_departure', disposition: 'destroy' }, health: false, subject: 'person' },
 ];
 
 export function recordCategory(code: unknown): RecordCategory | null {
   return typeof code === 'string' ? RECORD_CATEGORIES.find((c) => c.code === code.trim()) ?? null : null;
 }
+
+/** Sub-type of the records tied to nobody (`subject: 'none'`): the database refuses a matricule on them (documents_record_subject_check). */
+export const PERSONLESS_SUBTYPES: readonly string[] = RECORD_CATEGORIES.filter((c) => c.subject === 'none').map((c) => c.label.fr);
 
 export function isRecordType(typeCode: string | null | undefined): boolean {
   return !!typeCode && RECORD_TYPES.includes(typeCode);

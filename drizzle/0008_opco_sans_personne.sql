@@ -1,0 +1,1 @@
+ALTER TABLE "codex"."documents" ADD CONSTRAINT "documents_record_subject_check" CHECK ("codex"."documents"."type_code" <> 'DPE' OR "codex"."documents"."subtype" IS DISTINCT FROM 'Pièce de dossier OPCO' OR "codex"."documents"."subject_matricule" IS NULL);

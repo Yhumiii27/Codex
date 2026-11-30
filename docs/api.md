@@ -650,19 +650,30 @@ Un seul type, `DPE` « Dossier du personnel — enregistrement » (département 
 `codex.pub_types_document` ; la catégorie (`category`) en est le sous-type et fixe confidentialité et conservation.
 **Durées à confirmer par le DPO.**
 
-| `category` | Sous-type | Confidentialité | Conservation | Santé |
-| --- | --- | --- | --- | --- |
-| `absence` | Justificatif d’absence | Très confidentiel | 5 ans après le départ | oui |
-| `identity` | Passeport ou visa | Très confidentiel | détruit au départ (0 an) | non |
-| `vaccination` | Carnet de vaccination | Très confidentiel | 5 ans après le départ | oui |
-| `training_certificate` | Attestation de formation | Confidentiel | 5 ans après le départ | non |
-| `authorisation` | Titre d’habilitation signé | Confidentiel | 5 ans après le départ | non |
-| `travel` | Pièce de dossier de déplacement | Confidentiel | 5 ans après le départ | non |
-| `expense` | Justificatif de note de frais | Confidentiel | jusqu'à `expiresAt` (10 ans après le paiement, calculé par Cursus) | non |
-| `expense_health` | Justificatif de note de frais (accès restreint) | Très confidentiel | jusqu'à `expiresAt` | oui |
-| `personal_vehicle` | Carte grise ou assurance du véhicule personnel | Confidentiel | jusqu'à `expiresAt` | non |
-| `opco` | Pièce de dossier OPCO | Confidentiel | jusqu'à `expiresAt` (10 ans après l'exercice) | non |
-| `interview_report` | Compte rendu d’entretien signé | Confidentiel | 5 ans après le départ | non |
+| `category` | Sous-type | Confidentialité | Conservation | Santé | Personne |
+| --- | --- | --- | --- | --- | --- |
+| `absence` | Justificatif d’absence | Très confidentiel | 5 ans après le départ | oui | oui |
+| `identity` | Passeport ou visa | Très confidentiel | détruit au départ (0 an) | non | oui |
+| `vaccination` | Carnet de vaccination | Très confidentiel | 5 ans après le départ | oui | oui |
+| `training_certificate` | Attestation de formation | Confidentiel | 5 ans après le départ | non | oui |
+| `authorisation` | Titre d’habilitation signé | Confidentiel | 5 ans après le départ | non | oui |
+| `travel` | Pièce de dossier de déplacement | Confidentiel | 5 ans après le départ | non | oui |
+| `expense` | Justificatif de note de frais | Confidentiel | jusqu'à `expiresAt` (10 ans après le paiement, calculé par Cursus) | non | oui |
+| `expense_health` | Justificatif de note de frais (accès restreint) | Très confidentiel | jusqu'à `expiresAt` | oui | oui |
+| `personal_vehicle` | Carte grise ou assurance du véhicule personnel | Confidentiel | jusqu'à `expiresAt` | non | oui |
+| `opco` | Pièce de dossier OPCO | Confidentiel | jusqu'à `expiresAt` (10 ans après l'exercice) | non | aucune |
+| `interview_report` | Compte rendu d’entretien signé | Confidentiel | 5 ans après le départ | non | oui |
+
+**Pièce de dossier OPCO sans personne** (réponse du propriétaire à la question CU-037-Q1 de Cursus, 30 novembre 2026 ;
+décision D-34 de `docs/decisions.md`) : un dossier OPCO finance une action de formation de l'entreprise (plan, session,
+alternance), pas une personne. La catégorie `opco` ne porte donc **aucun matricule** : `subjectMatricule` y est refusé
+(`record_no_subject`), `documents.subject_matricule` reste vide (contrainte `documents_record_subject_check` de la base).
+Pour le reste, c'est un enregistrement comme les autres : type `DPE`, département `RHU`, Confidentiel, propriétaire
+`cursus`, conservation jusqu'à `expiresAt` (10 ans après l'exercice, calculée par Cursus), relu et détruit par Cursus ;
+lu dans Codex par la règle ordinaire des Confidentiel (département RHU, lecteurs nommés, gestionnaires documentaires) et
+exclu des vues `pub_` avec tous les `DPE` (filtre demandé à Matrix, `docs/demandes/matrix-lot16-enregistrements.md`) :
+il n'est jamais publié comme l'enregistrement d'une personne. Titre neutre : « Pièce de dossier OPCO — dossier 12 —
+2026-11 » (référence du dossier dans Cursus, jamais un nom).
 
 Un enregistrement **Très confidentiel** n'est lu, dans Codex, que par les titulaires de la fonction « Lecteur du dossier
 du personnel » (`lecteur_dossier_personnel`, désignés par le service RH dans Administration › Fonctions & circuits) et
@@ -680,7 +691,7 @@ Même corps que le dépôt (multipart : `meta` + `file`), avec ces règles :
 | `sourceRef` | oui | `cursus:piece/<identifiant>` (préfixe `cursus:` exigé). Rejouable : le même envoi rend le même document (200 `replayed`). |
 | `title` | oui | Titre neutre, jamais une donnée de santé. |
 | `category` | oui | Une des catégories ci-dessus. |
-| `subjectMatricule` | oui | Matricule de la personne concernée : `EMP-0042`, ou `I…` / `E…` pour une personne sur site (`documents.subject_matricule`). |
+| `subjectMatricule` | oui, sauf `opco` | Matricule de la personne concernée : `EMP-0042`, ou `I…` / `E…` pour une personne sur site (`documents.subject_matricule`). Refusé pour `opco`, qui ne concerne personne (`record_no_subject`). |
 | `sha256` | oui | Empreinte du fichier, vérifiée avant tout enregistrement (422 `sha256_mismatch`). |
 | fichier | oui | `file_required` sans lui. |
 | `expiresAt` | non | Fin de conservation calculée par Cursus quand elle ne dépend pas du départ (`AAAA-MM-JJ`). |
@@ -703,7 +714,7 @@ ni demande de modification ou d'obsolescence : « Enregistrement du dossier du p
 |---|---|
 | **201** | `{"id":"DPE-RHU-0001","revision":"A","version":"A.1","status":"in_force","file":true,"href","warnings"}` |
 | **200** | `{"id","href","replayed":true}` : même `sourceRef`, même fichier |
-| **400** | `{"error":"validation","issues"}` ; codes ci-dessus, `category_required`, `invalid_matricule`, `record_type_required`, `source_ref_app` |
+| **400** | `{"error":"validation","issues"}` ; codes ci-dessus, `category_required`, `invalid_matricule`, `record_no_subject`, `record_type_required`, `source_ref_app` |
 | **409** | `source_ref_reused` : la `sourceRef` a servi pour un autre fichier |
 | **410** | `{"error":"destroyed","id"}` : l'enregistrement de cette `sourceRef` a été détruit ; il ne se redépose pas |
 | autres | comme le dépôt : 401, 503 `disabled`, 413, 415, 422, 429, 500 |

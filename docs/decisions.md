@@ -623,6 +623,31 @@ Règles de lecture :
 - **Essais** : `tests/integration/confidential-projects.test.ts`, `tests/unit/access.test.ts`,
   `tests/integration/access-sql.test.ts`.
 
+### D-34 — Pièces de dossier OPCO déposées par Cursus sans personne (question CU-037-Q1 de Cursus)
+- **Date** : 30 novembre 2026.
+- **Décision du propriétaire** (30 novembre 2026, réponse à la question CU-037-Q1 de Cursus « Dossiers OPCO sans
+  matricule », page « Suivi Atrium ») : alternative retenue, « Demander à Codex d'accepter une catégorie « opco » sans
+  personne », à la place du choix par défaut (« Elles restent locales dans Cursus »). Le propriétaire autorise la
+  modification de Codex et de Cursus, chacun par sa branche et sa PR.
+- **Mise en œuvre** : la catégorie `opco` des enregistrements de Cursus (D-32) ne concerne **aucune personne** :
+  `RECORD_CATEGORIES` porte désormais `subject: 'person' | 'none'` (`src/lib/records.ts`) ; pour `opco`,
+  `subjectMatricule` est refusé au dépôt (`record_no_subject`, `src/lib/importer.ts`), pour les dix autres catégories il
+  reste obligatoire. La base le garde : contrainte `documents_record_subject_check` (migration
+  `0008_opco_sans_personne` : un `DPE` de sous-type « Pièce de dossier OPCO » n'a jamais de `subject_matricule`).
+- **Choix de l'assistant, à confirmer** :
+  - **Même type `DPE`, même département `RHU`** plutôt qu'un nouveau type : un dossier OPCO est une pièce reçue que
+    Cursus dépose, relit et détruit (dépôt sans circuit, routes de Cursus, trace de destruction), et le filtre des vues
+    `pub_` demandé à Matrix exclut déjà tout `DPE` (`docs/demandes/matrix-lot16-enregistrements.md`) : une pièce OPCO
+    n'est publiée nulle part, ni comme l'enregistrement d'une personne ni autrement. Un nouveau type aurait demandé un
+    second filtre à Matrix et une seconde famille de routes.
+  - **Confidentialité** : Confidentiel (pièces financières et conventions, sans donnée de santé), lu dans Codex par la
+    règle ordinaire des Confidentiel (département RHU, lecteurs nommés, gestionnaires documentaires).
+  - **Conservation** : inchangée, jusqu'à `expiresAt` que Cursus calcule (10 ans après l'exercice, pièces comptables) ;
+    **à confirmer par le DPO** comme les autres durées. Un report de l'exercice dans Cursus après le dépôt ne change pas
+    la date gardée par Codex (un enregistrement ne se modifie pas) : c'est Cursus qui détruit à son terme.
+- **Essais** : `tests/integration/cursus-records.test.ts` (« a record of the organisation tied to nobody »).
+- **Demande** : entrée « CU-037-Q1 » de `REQUESTS.md` (FAITE).
+
 ## Questions posées restées sans réponse directe
 
 | Date | Question de l'assistant | Suite |
