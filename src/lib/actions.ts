@@ -17,6 +17,7 @@ import { addDays, fmtDate, fmtDateTime, fmtSize, loc, localized, nowStamp, paris
 import { ATTACHMENTS, CONF_LEVELS, ENFORCED_PERMS, MATRIX_ROLE, MATRIX_ROLES, ORIGINS, PERMS, SEARCH_SCOPES, SIM_ROLES, SIMULATED_MATRIX_ROLES, type Perm } from './i18n';
 import { addLink, applyChangeDecision, applyPendingDecision, approverCheck, approveRevision, audit, circuitExclusions, catchUpEffectiveDates, journalConsultation, journalLink, linkBetween, lockDoc, lockDocs, lockOf, refreshHeadline, type ModifierSwap, type Tx } from './lifecycle';
 import { isRecordType } from './records';
+import { holdActions, holdIssue, holdIssueText, HOLD_REASON_MAX, modificationInProgressText } from './modification';
 import { changes, entryChanges, familyJournal, functionJournal, retentionValue, typeJournal } from './journal-values';
 import { isLinkRel, linkIssue, otherEnd, replacementIssue, storedLink } from './links';
 import { logger, traceAction } from './log';
@@ -133,6 +134,21 @@ async function workingRevision(tx: Tx, docId: string) {
 async function activeWorkflow(tx: Tx, docId: string) {
   const wfs = await tx.select().from(s.workflows).where(eq(s.workflows.docId, docId));
   return wfs.find((w) => !w.outcome) ?? null;
+}
+
+/** When a modification was taken, as the record shows it (Paris time). */
+function heldSinceL(ctx: Ctx, at: string | null): string {
+  return at ? fmtDateTime(parisStamp(at), ctx.lang) : '—';
+}
+
+/**
+ * The refusal of an upload or an approval request by someone who does not hold the modification in progress (O-12,
+ * lib/modification.ts): only its holder files the file back and starts the circuit, records managers included. Null
+ * for its holder.
+ */
+function notHolder(ctx: Ctx, rev: { holderId: string | null; heldSince: string | null }): string | null {
+  const issue = holdIssue(ctx.user.id, rev);
+  return issue ? holdIssueText(ctx.tr, issue, rev.holderId ? ctx.userName(rev.holderId) : null, heldSinceL(ctx, rev.heldSince)) : null;
 }
 
 // ── Concurrent changes (lib/concurrency.ts) ──────────────────────────────
@@ -438,7 +454,8 @@ async function createDocumentNow(fd: FormData): Promise<ActionResult> {
       status: 'draft', revWorking: 'A', createdAt: today, modifiedAt: today,
       retentionYears: type.retentionYears, retentionTrigger: type.retentionTrigger, retentionDisposition: type.retentionDisposition,
     });
-    const [rev] = await tx.insert(s.revisions).values({ docId: id, letter: 'A', status: 'draft', createdAt: today }).returning();
+    // Its creator holds the modification of its first revision (O-12).
+    const [rev] = await tx.insert(s.revisions).values({ docId: id, letter: 'A', status: 'draft', createdAt: today, holderId: ctx.user.id, heldSince: new Date().toISOString() }).returning();
     if (staged || template) {
       const comment = template ? { fr: `Créé depuis le modèle ${templateId} « ${template.title} »`, en: `Created from template ${templateId} “${template.title}”` } : { fr: 'Dépôt initial', en: 'Initial upload' };
       await tx.insert(s.workingVersions).values({ revisionId: rev.id, docId: id, n: 1, comment, authorId: ctx.user.id, date: today, ...(staged ? fileColumns(staged) : {}) });
@@ -509,6 +526,8 @@ async function addWorkingVersionNow(fd: FormData): Promise<ActionResult> {
   const open = await workingRevision(db, docId);
   if (!open) return fail(ctx, msg('Only a document in force can be the subject of a change or withdrawal request.'));
   if (open.status !== 'draft') return fail(ctx, msg('This revision is not a draft.'));
+  const notMine = notHolder(ctx, open);
+  if (notMine) return fail(ctx, notMine);
   // Before the file goes to the store, and again in the transaction.
   const behind = await uploadBehind(db, ctx, docId, open, base);
   if (behind) return behind;
@@ -528,6 +547,9 @@ async function addWorkingVersionNow(fd: FormData): Promise<ActionResult> {
     if (locked) return { err: LOCK_LABEL[locked] };
     const rev = await workingRevision(tx, docId);
     if (!rev || rev.id !== open.id || rev.status !== 'draft') return { err: msg('This revision is not a draft.') };
+    // The modification may have been released or taken by someone else meanwhile.
+    const taken = notHolder(ctx, rev);
+    if (taken) return { err: taken };
     const late = await uploadBehind(tx, ctx, docId, rev, base);
     if (late) return { behind: late };
     const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${s.workingVersions.n}), 0)::int` }).from(s.workingVersions).where(eq(s.workingVersions.revisionId, rev.id));
@@ -576,6 +598,8 @@ async function restoreWorkingVersionNow(docId: string, versionId: number, base: 
   const open = await workingRevision(db, docId);
   if (!open) return fail(ctx, msg('Only a document in force can be the subject of a change or withdrawal request.'));
   if (open.status !== 'draft') return fail(ctx, msg('This revision is not a draft.'));
+  const notMine = notHolder(ctx, open);
+  if (notMine) return fail(ctx, notMine);
   // A version of another revision (one in force, superseded or cancelled) or of another document is not restored here.
   const [v] = await db.select().from(s.workingVersions).where(and(eq(s.workingVersions.id, versionId), eq(s.workingVersions.docId, docId), eq(s.workingVersions.revisionId, open.id)));
   if (!v) return fail(ctx, msg('Only a working version of the draft revision can be restored. Going back to a revision in force is a change request in Vigie.'));
@@ -609,6 +633,8 @@ async function restoreWorkingVersionNow(docId: string, versionId: number, base: 
     if (locked) return { err: LOCK_LABEL[locked] };
     const rev = await workingRevision(tx, docId);
     if (!rev || rev.id !== open.id || rev.status !== 'draft') return { err: msg('This revision is not a draft.') };
+    const taken = notHolder(ctx, rev);
+    if (taken) return { err: taken };
     const late = await uploadBehind(tx, ctx, docId, rev, seen);
     if (late) return { behind: late };
     const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${s.workingVersions.n}), 0)::int` }).from(s.workingVersions).where(eq(s.workingVersions.revisionId, rev.id));
@@ -938,6 +964,9 @@ async function requestValidationNow(docId: string, effectiveAt: string | null, b
     if (withdrawal) return { err: msg('A request is already pending for this document.'), extra: withdrawal.id };
     const rev = await workingRevision(tx, docId);
     if (!rev || rev.status !== 'draft') return { err: msg('This revision is not a draft.') };
+    // Only the holder of the modification starts its circuit (O-12).
+    const notMine = notHolder(ctx, rev);
+    if (notMine) return { err: notMine };
     const behind = await uploadBehind(tx, ctx, docId, rev, seen, 'validate');
     if (behind) return { behind };
     const versions = await tx.select().from(s.workingVersions).where(eq(s.workingVersions.revisionId, rev.id)).orderBy(desc(s.workingVersions.n));
@@ -1269,6 +1298,15 @@ async function requestChangeNow(docId: string, kind: 'modification' | 'obsolesce
     if (!d.revInForce) return { err: msg('Only a document in force can be the subject of a change or withdrawal request.') };
     const [pending] = await tx.select().from(s.changeRequests).where(and(eq(s.changeRequests.docId, docId), inArray(s.changeRequests.status, ['submitted', 'accepted'])));
     if (pending) return { err: msg('A request is already pending for this document.'), extra: pending.id };
+    if (kind === 'modification') {
+      // One modification at a time (O-12): none is asked while a revision is open. Its holder is named to the drafting
+      // circle only (D-14); others learn only that one is in progress.
+      const open = await workingRevision(tx, docId);
+      if (open) {
+        const circle = inDraftingCircle(ctx, d, ix);
+        return { err: modificationInProgressText(ctx.tr, circle ? open : null, circle && open.holderId ? ctx.userName(open.holderId) : null) };
+      }
+    }
     if (replacement) {
       const [r] = await tx.select().from(s.documents).where(eq(s.documents.id, replacement));
       const issue = replacementIssue(docId, r && canRead(ctx, r, ix) ? r : null);
@@ -1356,6 +1394,133 @@ async function graftChangeNow(requestId: string): Promise<ActionResult> {
   if ('err' in res) return fail(ctx, res.err);
   refresh();
   return { ok: true, message: `${ctx.tr('Change grafted onto the revision in progress')} : ${res.ref} → ${res.letter}` };
+}
+
+// ── Modification held by one person (O-12, lib/modification.ts) ──────────
+
+type HoldOut = { err: string } | { letter: string; holder?: string };
+
+/**
+ * The document and its open revision, rows locked, for an action on the modification in progress: a document the user
+ * cannot read is not found; outside the drafting circle no modification is known (D-14); a locked document does not
+ * change. `rev` is the open revision (one at most, index revisions_one_open).
+ */
+async function heldModification(tx: Tx, ctx: Ctx, ix: Awaited<ReturnType<typeof getAccessIndex>>, docId: string): Promise<{ err: string } | { d: DocRow; rev: typeof s.revisions.$inferSelect }> {
+  if (typeof docId !== 'string' || !docId) return { err: msg('Document not found.') };
+  const d = await lockDoc(tx, docId);
+  if (!d || !canRead(ctx, d, ix)) return { err: msg('Document not found.') };
+  if (!inDraftingCircle(ctx, d, ix)) return { err: msg('Permission required') };
+  const lock = lockOf(d);
+  if (lock) return { err: LOCK_LABEL[lock] };
+  const [rev] = await tx.select().from(s.revisions).where(and(eq(s.revisions.docId, d.id), inArray(s.revisions.status, ['draft', 'in_review', 'approved']))).for('update');
+  if (!rev) return { err: msg('No modification in progress on this document.') };
+  return { d, rev };
+}
+
+function holdReason(raw: unknown, required: boolean): { why: string } | { err: string } {
+  const why = typeof raw === 'string' ? raw.trim().slice(0, HOLD_REASON_MAX) : '';
+  return required && !why ? { err: msg('Give the reason.') } : { why };
+}
+
+/**
+ * « Prendre la modification » : a member of the drafting circle who may work on the draft and upload takes the
+ * modification nobody holds (released by its holder, or by a records manager). Journaled on the revision.
+ */
+export async function takeModification(...args: Parameters<typeof takeModificationNow>): Promise<ActionResult> {
+  return traceAction('takeModification', () => takeModificationNow(...args));
+}
+async function takeModificationNow(docId: string): Promise<ActionResult> {
+  const ctx = await getCtx();
+  const busy = throttled(ctx);
+  if (busy) return busy;
+  if (!ctx.can('upload')) return denied(ctx, 'upload');
+  const ix = await getAccessIndex(ctx);
+  const db = await getDb();
+  const res = await db.transaction(async (tx): Promise<HoldOut> => {
+    const found = await heldModification(tx, ctx, ix, docId);
+    if ('err' in found) return found;
+    const { d, rev } = found;
+    if (!holdActions({ userId: ctx.user.id, recordsManager: ctx.seesAll, mayWork: mayWorkOnDraft(ctx, d, ix), mayUpload: true }, rev, !!d.revInForce).take) {
+      if (rev.holderId) return { err: notHolder(ctx, rev) ?? msg('You already hold this modification.') };
+      return { err: mayWorkOnDraft(ctx, d, ix) ? msg('This revision is not a draft.') : msg('Permission required') };
+    }
+    await tx.update(s.revisions).set({ holderId: ctx.user.id, heldSince: new Date().toISOString() }).where(and(eq(s.revisions.id, rev.id), isNull(s.revisions.holderId)));
+    await audit(tx, ctx.user.id, 'mod_take', d.id, rev.letter, rev.id);
+    return { letter: rev.letter };
+  });
+  if ('err' in res) return fail(ctx, res.err);
+  refresh();
+  return { ok: true, message: ctx.tr('You hold the modification of revision {letter}.', { letter: res.letter }) };
+}
+
+/**
+ * « Libérer la modification » : its holder lets it go (reason optional), or a records manager forces its release
+ * (reason required, journaled with the holder set aside). Nobody holds it afterwards: a member of the drafting circle
+ * takes it (takeModification). The revision and its working versions do not change.
+ */
+export async function releaseModification(...args: Parameters<typeof releaseModificationNow>): Promise<ActionResult> {
+  return traceAction('releaseModification', () => releaseModificationNow(...args));
+}
+async function releaseModificationNow(docId: string, reason = ''): Promise<ActionResult> {
+  const ctx = await getCtx();
+  const busy = throttled(ctx);
+  if (busy) return busy;
+  const ix = await getAccessIndex(ctx);
+  const db = await getDb();
+  const res = await db.transaction(async (tx): Promise<HoldOut> => {
+    const found = await heldModification(tx, ctx, ix, docId);
+    if ('err' in found) return found;
+    const { d, rev } = found;
+    const may = holdActions({ userId: ctx.user.id, recordsManager: ctx.seesAll, mayWork: mayWorkOnDraft(ctx, d, ix), mayUpload: ctx.can('upload') }, rev, !!d.revInForce);
+    if (!may.release && !may.force) return { err: rev.holderId ? msg('Release reserved to the holder of the modification and to records managers.') : msg('Nobody holds this modification.') };
+    const r = holdReason(reason, !may.release);
+    if ('err' in r) return r;
+    const holder = ctx.userName(rev.holderId!);
+    await tx.update(s.revisions).set({ holderId: null, heldSince: null }).where(and(eq(s.revisions.id, rev.id), eq(s.revisions.holderId, rev.holderId!)));
+    await audit(tx, ctx.user.id, may.release ? 'mod_release' : 'mod_force', d.id, [rev.letter, ...(may.release ? [] : [holder]), ...(r.why ? [r.why] : [])].join(' · '), rev.id);
+    return { letter: rev.letter, holder };
+  });
+  if ('err' in res) return fail(ctx, res.err);
+  refresh();
+  return { ok: true, message: ctx.tr('Modification of revision {letter} released.', { letter: res.letter }) };
+}
+
+/**
+ * « Abandonner la modification » : its holder or a records manager cancels the revision being drafted, with a reason,
+ * when a revision is in force (the first revision of a document is not abandoned: the document would have none). Its
+ * working versions stay kept (D-12); a change Vigie accepted meanwhile then opens the next revision (D-26).
+ */
+export async function cancelModification(...args: Parameters<typeof cancelModificationNow>): Promise<ActionResult> {
+  return traceAction('cancelModification', () => cancelModificationNow(...args));
+}
+async function cancelModificationNow(docId: string, reason: string): Promise<ActionResult> {
+  const ctx = await getCtx();
+  const busy = throttled(ctx);
+  if (busy) return busy;
+  if (!ctx.can('edit')) return denied(ctx, 'edit');
+  const r = holdReason(reason, true);
+  if ('err' in r) return fail(ctx, r.err);
+  const ix = await getAccessIndex(ctx);
+  const db = await getDb();
+  const res = await db.transaction(async (tx): Promise<HoldOut> => {
+    const found = await heldModification(tx, ctx, ix, docId);
+    if ('err' in found) return found;
+    const { d, rev } = found;
+    if (!d.revInForce) return { err: msg('The first revision of a document is not abandoned: a document needs one revision.') };
+    if (rev.status !== 'draft') return { err: msg('This revision is not a draft.') };
+    const may = holdActions({ userId: ctx.user.id, recordsManager: ctx.seesAll, mayWork: mayWorkOnDraft(ctx, d, ix), mayUpload: ctx.can('upload') }, rev, true);
+    if (!may.cancel) return { err: msg('Abandoning a modification is reserved to its holder and to records managers.') };
+    await tx.update(s.revisions).set({ status: 'cancelled', holderId: null, heldSince: null }).where(and(eq(s.revisions.id, rev.id), eq(s.revisions.status, 'draft')));
+    await tx.update(s.documents).set({ modifiedAt: todayIso() }).where(eq(s.documents.id, d.id));
+    await audit(tx, ctx.user.id, 'mod_cancel', d.id, `${rev.letter} · ${r.why}`, rev.id);
+    await refreshHeadline(tx, d.id);
+    // A change Vigie accepted while this revision was open opens the next one (D-26).
+    await applyPendingDecision(tx, d.id);
+    return { letter: rev.letter };
+  });
+  if ('err' in res) return fail(ctx, res.err);
+  refresh();
+  return { ok: true, message: ctx.tr('Modification of revision {letter} abandoned.', { letter: res.letter }) };
 }
 
 // ── Links between documents ──────────────────────────────────────────────

@@ -57,6 +57,13 @@
       "when": 1795788157356,
       "tag": "0007_projets_confidentiels",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796032272116,
+      "tag": "0008_verrou_modification",
+      "breakpoints": true
     }
   ]
 }

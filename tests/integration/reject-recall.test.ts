@@ -262,17 +262,16 @@ describe('recalling a request (docs/modele-cible.md §6)', () => {
     expect(await db().select().from(s.auditLog).where(and(eq(s.auditLog.docId, ID), eq(s.auditLog.action, 'recall')))).toEqual([]);
   });
 
-  it('puts B back in « À traiter » for its author and the owner, with who recalled it and why; nothing for the approvers', async () => {
+  // Its author holds the modification (O-12): the owner no longer gets it, being unable to send it again.
+  it('puts B back in « À traiter » for its author, who holds it, with who recalled it and why; nothing for the others', async () => {
     await running();
     expect(await act('manager', () => recallValidation('W-1', 1, 'Doublon de PRO-QUA-0002'))).toEqual({ ok: true });
     const recalled = `${ID} · ${tr('Rev.')} B.1 ${tr('approval request recalled by')} manager · ${ECO}`;
-    for (const who of ['writer', 'owner'] as const) {
-      actAs(who);
-      expect((await myActions(await getCtx())).map((a) => [a.kind, a.detail, a.note, a.href]), who).toEqual([
-        ['recalled', recalled, `${tr('Reason')} : Doublon de PRO-QUA-0002`, `/documents/${ID}?tab=versions`],
-      ]);
-    }
-    for (const who of ['head', 'quality'] as const) {
+    actAs('writer');
+    expect((await myActions(await getCtx())).map((a) => [a.kind, a.detail, a.note, a.href])).toEqual([
+      ['recalled', recalled, `${tr('Reason')} : Doublon de PRO-QUA-0002`, `/documents/${ID}?tab=versions`],
+    ]);
+    for (const who of ['owner', 'head', 'quality'] as const) {
       actAs(who);
       expect(await myActions(await getCtx()), who).toEqual([]);
     }
@@ -281,13 +280,13 @@ describe('recalling a request (docs/modele-cible.md §6)', () => {
   it('quotes no reason when there is none, and a long one abridged: the record shows all of it', async () => {
     await running();
     expect(await act('writer', () => recallValidation('W-1', 1))).toEqual({ ok: true });
-    actAs('owner');
+    actAs('writer');
     expect((await myActions(await getCtx())).map((a) => [a.kind, a.note])).toEqual([['recalled', null]]);
 
     expect(await act('writer', async () => requestValidation(ID, null, await baseOf(db(), ID)))).toMatchObject({ ok: true });
     const long = `Voir les remarques ${'détaillées '.repeat(40)}`;
     expect(await act('head', () => decideStep('W-2', false, 1, long))).toEqual({ ok: true });
-    actAs('owner');
+    actAs('writer');
     const [item] = await myActions(await getCtx());
     expect(item.kind).toBe('rejected');
     expect(item.note).toHaveLength(`${tr('Reason')} : `.length + 140);

@@ -71,10 +71,10 @@ describe('npm run db:migrate', () => {
     const last = code[code.length - 1];
     const db = await openDb(path.join(DATA, 'pglite'));
     await db.$client.exec(`insert into users (id, name, initials, role) values ('p1', 'P', 'P', 'collaborateur'), ('codex', 'Codex', 'CX', 'collaborateur')`);
-    // The last migration, 0007_projets_confidentiels, undone: its table and its column (and the constraints on them).
-    expect(last.tag).toBe('0007_projets_confidentiels');
+    // The last migration, 0008_verrou_modification, undone: its index and its columns (and the constraints on them).
+    expect(last.tag).toBe('0008_verrou_modification');
     await db.$client.exec(`delete from codex.__drizzle_migrations where created_at = ${last.createdAt};
-      drop table codex.project_team; alter table codex.projects drop column confidentiality;`);
+      drop index codex.revisions_one_open; alter table codex.revisions drop column holder_id, drop column held_since;`);
     await db.$client.close();
     const pending = await run(['--check']);
     expect([pending.code, pending.stdout]).toEqual([1, expect.stringContaining(`Migration(s) en attente : ${last.tag}.`)]);

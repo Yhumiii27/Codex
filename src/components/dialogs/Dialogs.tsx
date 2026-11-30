@@ -7,8 +7,8 @@ import { Segmented } from '@norma/charte/ds/Segmented';
 import type { Attachment, Conf, LinkRel, Origin } from '@/db/schema';
 import {
   addDocLink, addFunctionHolder, addOrgValue, addWorkingVersion, createDocument, createFamily, createFunction, createProgram, createType, decideStep,
-  addVocabTerm, delegateStep, deleteFamily, mergeVocabTerms, reassignStep, renameVocabTerm, deleteFunction, deleteOrgValue, deleteProgram, deleteType, graftChange, recallValidation, recordReview, requestChange, requestValidation,
-  saveSearch, setDepartmentFeatured, setReaders, setRetentionClass, setRetentionEvent, setTemplateTypes, simulateUser, simulateVigieDecision, updateFamily, updateFunction, updateMeta, updateOrgValue, updateProgram, updateType,
+  addVocabTerm, cancelModification, delegateStep, deleteFamily, mergeVocabTerms, reassignStep, renameVocabTerm, deleteFunction, deleteOrgValue, deleteProgram, deleteType, graftChange, recallValidation, recordReview, releaseModification, requestChange, requestValidation,
+  saveSearch, takeModification, setDepartmentFeatured, setReaders, setRetentionClass, setRetentionEvent, setTemplateTypes, simulateUser, simulateVigieDecision, updateFamily, updateFunction, updateMeta, updateOrgValue, updateProgram, updateType,
 } from '@/lib/actions';
 import { contextOf, idMatches, seqWidth, TEMPLATE_TYPE } from '@/lib/codes';
 import type { CompareResult } from '@/lib/compare';
@@ -49,6 +49,7 @@ export function Dialogs({ spec }: { spec: DialogSpec }) {
     case 'templateTypes': return <TemplateTypes spec={spec} />;
     case 'vigie': return <VigieDecision requestId={spec.requestId} docTitle={spec.docTitle} change={spec.change} modifierId={spec.modifierId} drafters={spec.drafters} deferred={spec.deferred} />;
     case 'graft': return <Graft spec={spec} />;
+    case 'modification': return <Modification spec={spec} />;
     case 'review': return <RecordReview spec={spec} />;
     case 'retentionEvent': return <RetentionEvent spec={spec} />;
     case 'retentionClass': return <RetentionClass spec={spec} />;
@@ -1082,6 +1083,52 @@ function Graft({ spec }: { spec: Extract<DialogSpec, { kind: 'graft' }> }) {
         <Field label={tr('Author designated by Vigie')} hint={tr('Once grafted, the change is written by the revision’s author; the journal records the switch.')}><div style={{ fontSize: 13 }}>{spec.vigieModifier}</div></Field>
       )}
       <ErrorLine error={error} />
+    </Modal>
+  );
+}
+
+/**
+ * The modification in progress (O-12, lib/actions.ts takeModification, releaseModification, cancelModification): take
+ * it, release it, force its release, or abandon the revision being drafted. Working together on the file happens
+ * outside Codex (a shared OneDrive Codex does not manage); only the holder files it back and requests approval.
+ */
+function Modification({ spec }: { spec: Extract<DialogSpec, { kind: 'modification' }> }) {
+  const { tr, close } = useApp();
+  const { pending, error, run } = useSubmit();
+  const title = spec.action === 'take' ? tr('Take the modification') : spec.action === 'release' ? tr('Release the modification') : spec.action === 'force' ? tr('Force the release') : tr('Abandon the modification');
+  const label = spec.action === 'take' ? tr('Take') : spec.action === 'release' ? tr('Release') : spec.action === 'force' ? tr('Force the release') : tr('Abandon');
+  const required = spec.action === 'force' || spec.action === 'cancel';
+  const explain = spec.action === 'take'
+    ? tr('You become the only person who uploads working versions of this revision and requests its approval, until you release it or it is approved.')
+    : spec.action === 'release'
+      ? tr('Nobody holds the modification any more: another member of the drafting circle may take it. The working versions stay as they are.')
+      : spec.action === 'force'
+        ? tr('The holder loses the modification: another member of the drafting circle may take it. The reason is recorded in the audit trail.')
+        : tr('The revision being drafted is cancelled; its working versions stay kept. The revision in force does not change.');
+  return (
+    <Modal title={title} actions={<Actions pending={pending} label={label} onCancel={close} form="modification-form" />}>
+      <form
+        id="modification-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const why = String(new FormData(e.currentTarget).get('reason') ?? '');
+          run(() => (spec.action === 'take' ? takeModification(spec.docId) : spec.action === 'cancel' ? cancelModification(spec.docId, why) : releaseModification(spec.docId, why)));
+        }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+      >
+        <div>
+          <div style={{ fontSize: 13 }}>{spec.title}</div>
+          <div className="text-muted sub tabnum">{spec.docId} · {tr('Revision')} {spec.letter}{spec.holder ? ` · ${tr('Held by {name} since {date}', { name: spec.holder, date: spec.since ?? '' })}` : ''}</div>
+        </div>
+        <p className="text-muted" style={{ margin: 0, fontSize: 12.5 }}>{explain}</p>
+        {spec.action === 'take' && <p className="text-muted" style={{ margin: 0, fontSize: 12.5 }}>{tr('To work on the file with others, share it outside Codex (a OneDrive Codex does not manage), then upload it yourself.')}</p>}
+        {spec.action !== 'take' && (
+          <Field label={required ? tr('Reason') : tr('Reason (optional)')}>
+            {(id) => <textarea id={id} className="input" name="reason" rows={3} maxLength={500} required={required} />}
+          </Field>
+        )}
+        <ErrorLine error={error} />
+      </form>
     </Modal>
   );
 }

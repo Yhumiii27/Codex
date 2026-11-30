@@ -214,6 +214,8 @@ export async function seed(db: Db, mode: SeedMode = 'demo') {
         const [rev] = await tx.insert(s.revisions).values({
           docId: id, letter: r.letter, status: r.status, approvedAt: r.approvedAt ?? null, inForceAt: r.inForceAt ?? null, supersededAt: r.supersededAt ?? null,
           modifierId: r.modifierId ?? null, changeRef: r.changeRef ?? null, createdAt: revCreated,
+          // An open revision is held by its designated author, else the owner (O-12).
+          ...(r.status === 'draft' || r.status === 'in_review' ? { holderId: r.modifierId ?? demo.owner, heldSince: `${revCreated}T08:00:00Z` } : {}),
         }).returning();
         if (r.changeRef) revByChange.set(r.changeRef, rev.id);
         // Journal entries carry the revision they are about (lib/access.ts, readerMaySeeEntry).

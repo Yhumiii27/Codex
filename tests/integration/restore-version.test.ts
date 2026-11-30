@@ -5,7 +5,7 @@ import { FILES_DIR, schema as s } from '@/db';
 import { addWorkingVersion, createDocument, requestValidation, restoreWorkingVersion } from '@/lib/actions';
 import { getCtx } from '@/lib/context';
 import { auditDetailL, listAudit } from '@/lib/queries';
-import { addDoc, baseOf, fixClock, journalOf, setupDb, viewOf } from '../support/db';
+import { addDoc, baseOf, fixClock, holdBy, journalOf, setupDb, viewOf } from '../support/db';
 import type { Person } from '../support/fixtures';
 import { actAs, setLangCookie } from '../support/session';
 import { translate, translatorFor } from '@/i18n';
@@ -94,6 +94,9 @@ describe('restoreWorkingVersion (point 65, D-12)', () => {
     // A draft never in force does not exist for someone outside its circle, nor for an auditor.
     expect(await restore('writer', 1)).toEqual({ ok: false, error: tr('Document not found.') });
     expect(await restore('auditor', 1)).toEqual({ ok: false, error: `${tr('Permission required')} : ${tr('Upload')}` });
+    // Only the holder of the modification restores (O-12): the records manager takes it once released.
+    expect(await restore('manager', 1)).toMatchObject({ ok: false });
+    await holdBy(db(), ID, 'manager');
     expect(await restore('manager', 1)).toMatchObject({ ok: true });
     expect((await versions()).map((v) => [v.n, v.authorId])).toEqual([[1, 'owner'], [2, 'owner'], [3, 'manager']]);
   });
