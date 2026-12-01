@@ -9,6 +9,7 @@ import { dateIssues, dateIssueText } from './dates';
 import { parseIsoDay, todayIso } from './format';
 import { ATTACHMENTS, CONF_LEVELS, ORIGINS } from './i18n';
 import { audit, refreshHeadline, type Tx } from './lifecycle';
+import { LEGAL_HOLD_APPS, type DepositTool } from './integration-credentials';
 import { logger } from './log';
 import { sameFiles } from './queries';
 import { CURSUS_ACTOR, CURSUS_PREFIX, isRecordType, RECORD_DEPARTMENT, RECORD_TYPE, recordCategory, SUBJECT_MATRICULE_RE, type RecordCategory } from './records';
@@ -74,6 +75,8 @@ const MESSAGES: Record<string, string> = {
   subtype_unlisted: 'Sous-type absent de la liste du type : gardé tel quel, proposé aux administrateurs du registre (Administration › Vocabulaires).',
   term_added: 'Terme ajouté au vocabulaire contrôlé : {terms}.',
   source_ref_app: 'Référence d’origine d’une autre application : une application dépose sous son propre préfixe, avec ses propres identifiants (Cursus : cursus:…, jeton CODEX_CURSUS_TOKEN).',
+  source_ref_caller: 'Référence d’origine sous le préfixe d’une autre application : une application dépose sous son propre code, celui de son jeton (CODEX_DOCUMENTS_TOKENS).',
+  legal_hold_app: 'Gel juridique au dépôt réservé aux applications qui en ont le droit (Arche, demande CX-07).',
   record_type_app: 'Type réservé aux enregistrements du dossier du personnel, déposés par Cursus avec ses identifiants (CODEX_CURSUS_TOKEN).',
   record_type_required: 'Cursus dépose des enregistrements du dossier du personnel : typeCode DPE (ou absent).',
   record_owner: 'Propriétaire fixé par Codex : le compte de service de Cursus.',
@@ -392,6 +395,19 @@ const RECORD_FIELDS = ['category', 'subjectMatricule'] as const;
  */
 export type DepositApp = 'cursus' | null;
 
+/**
+ * Checks of a deposit by an application its token tells (CODEX_DOCUMENTS_TOKENS, lib/integration-credentials.ts): it
+ * files under its own code only, and sets a legal hold only when it may (LEGAL_HOLD_APPS). Pure.
+ */
+export function callerIssues(raw: unknown, caller: DepositTool): Issue[] {
+  if (!isRecord(raw)) return [];
+  const issues: Issue[] = [];
+  const ref = sourceRefOf(raw);
+  if (ref && !ref.startsWith(`${caller}:`)) issues.push({ field: 'sourceRef', code: 'source_ref_caller', message: MESSAGES.source_ref_caller });
+  if (raw.legalHold === true && !LEGAL_HOLD_APPS.has(caller)) issues.push({ field: 'legalHold', code: 'legal_hold_app', message: MESSAGES.legal_hold_app });
+  return issues;
+}
+
 function depositMeta(raw: unknown, refs: Refs, app: DepositApp = null): { meta: unknown; issues: Issue[]; legalHold: boolean; record: RecordDeposit | null } {
   const issues: Issue[] = [];
   const issue = (field: string, code: string) => issues.push({ field, code, message: MESSAGES[code] ?? code });
@@ -507,7 +523,7 @@ class DryRun extends Error {
  * written (document, counters, vocabularies, audit trail), an infected file not journaled. The ID given is the one a
  * real import would get if nothing changes in between.
  */
-export async function importDocument(raw: unknown, file: ImportFile | null, o: { dryRun?: boolean; mode?: 'import' | 'deposit'; app?: DepositApp } = {}): Promise<ImportResult> {
+export async function importDocument(raw: unknown, file: ImportFile | null, o: { dryRun?: boolean; mode?: 'import' | 'deposit'; app?: DepositApp; caller?: DepositTool | null } = {}): Promise<ImportResult> {
   const dryRun = !!o.dryRun;
   const deposit = o.mode === 'deposit';
   const db = await getDb();
@@ -518,6 +534,12 @@ export async function importDocument(raw: unknown, file: ImportFile | null, o: {
   // a new database holds no row until then.
   if (deposit && o.app === 'cursus') {
     await db.insert(s.users).values({ id: CURSUS_ACTOR, name: 'Cursus', initials: 'CU', role: 'system', isSystem: true }).onConflictDoNothing();
+  }
+  // An application its token tells files under its own code only, and sets a legal hold only when it may: checked before
+  // anything is looked up, so that it never learns what another application filed under a reference (a replay).
+  if (deposit && o.caller) {
+    const refused = callerIssues(raw, o.caller);
+    if (refused.length) return { kind: 'invalid', issues: refused, warnings: [] };
   }
   // A record destroyed by its application is never filed again under its reference (a retry after the destruction).
   if (deposit && ref) {
@@ -647,9 +669,10 @@ export async function importDocument(raw: unknown, file: ImportFile | null, o: {
       const actor = rec ? CURSUS_ACTOR : IMPORT_ACTOR;
       await audit(tx, actor, 'upload', id, `${withVersion ? label : v.letter} · ${v.legacyRef}`, rev.id, {
         ...(stored ? { sha256: stored.sha256 } : {}),
+        ...(o.caller ? { app: o.caller } : {}),
         text: { code: 'version', params: { label: withVersion ? label : v.letter, ...(stored ? { size: stored.size } : {}) } },
       });
-      if (pre.legalHold) await audit(tx, actor, 'hold', id, type.code);
+      if (pre.legalHold) await audit(tx, actor, 'hold', id, type.code, null, o.caller ? { app: o.caller } : null);
     } else {
       await audit(tx, IMPORT_ACTOR, 'import', id, `${v.legacyRef} → ${withVersion ? label : v.letter}`, rev.id, {
         ...(stored ? { sha256: stored.sha256 } : {}),

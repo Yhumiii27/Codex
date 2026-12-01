@@ -3,7 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { lt } from 'drizzle-orm';
 import { getDb, schema as s } from '@/db';
 import { currentRequest, expectedAnswer, logger } from './log';
-import { credentialsOf, ENDPOINTS, signatureWindow, type Endpoint } from './integration-credentials';
+import { appTokensSet, credentialsOf, DOCUMENTS_TOKENS, ENDPOINTS, parseAppTokens, signatureWindow, type DepositTool, type Endpoint } from './integration-credentials';
 import { clientAddress, countTokenFailure, tokenFailuresExceeded, trustProxy } from './ratelimit';
 
 export { credentialsOf, type Endpoint } from './integration-credentials';
@@ -45,7 +45,7 @@ function refused(req: Request, endpoint: Endpoint, reason: Refusal, res: Respons
   log[reason === 'disabled' ? 'info' : 'warn'](reason.startsWith('signature') ? 'integration signature refused' : 'integration token refused', {
     route: currentRequest()?.route ?? new URL(req.url).pathname,
     ...(trustProxy() ? { client: address } : { forwardedFor: address, clientTrusted: false }),
-    reason, variable: reason.startsWith('signature') ? e.secret : e.token, status: res.status,
+    reason, variable: reason.startsWith('signature') ? e.secret : endpoint === 'documents' && appTokensSet() ? DOCUMENTS_TOKENS : e.token, status: res.status,
   });
   return res;
 }
@@ -94,6 +94,21 @@ export function bearerOf(req: Request, endpoint: Endpoint): boolean {
   const { tokens } = credentialsOf(endpoint);
   const m = /^Bearer[ \t]+(\S+)[ \t]*$/i.exec(req.headers.get('authorization') ?? '');
   return !!m && tokens.length > 0 && matchesOne(m[1], tokens);
+}
+
+/**
+ * The application whose token of CODEX_DOCUMENTS_TOKENS the request carries (POST /api/documents): every pair compared
+ * in constant time; null when none matches, when the variable is not set (the single shared token of the transition
+ * tells nobody), or when one token is given to two applications (refused by the configuration check). Nothing is
+ * counted nor logged: checkBearer has already checked the token.
+ */
+export function depositToolOf(req: Request): DepositTool | null {
+  if (!appTokensSet()) return null;
+  const m = /^Bearer[ \t]+(\S+)[ \t]*$/i.exec(req.headers.get('authorization') ?? '');
+  if (!m) return null;
+  const found = new Set<DepositTool>();
+  for (const p of parseAppTokens(process.env[DOCUMENTS_TOKENS]).pairs) if (matchesOne(m[1], [p.token])) found.add(p.tool);
+  return found.size === 1 ? [...found][0] : null;
 }
 
 /**

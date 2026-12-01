@@ -4,7 +4,7 @@ import path from 'node:path';
 import { backupDirOf } from './backup-core.mjs';
 import { clavisConfigProblems } from '@/server/integrations/clavis/rules';
 import { admittedExtensions, DENIED_EXTENSIONS, SHAREPOINT_MAX_FILE_MB } from './filetypes';
-import { ENDPOINTS, type Endpoint } from './integration-credentials';
+import { appTokensSet, DEPOSIT_APPS, DOCUMENTS_TOKENS, ENDPOINTS, parseAppTokens, type Endpoint } from './integration-credentials';
 import { LOG_LEVELS, write } from './log';
 import { converterOf, previewMaxInvalid, previewTimeoutInvalid } from './preview-config';
 import { parseRule, RATE_LIMITS } from './ratelimit';
@@ -111,7 +111,7 @@ export function checkConfig(env: Env, { production }: { production: boolean }): 
     for (const name of [e.token, e.secret]) {
       if (name && !set(name) && set(`${name}_NEXT`)) add('warn', 'rotation_incomplete', `${name}_NEXT is set without ${name}: it is accepted alone; at the end of a rotation, move its value to ${name} and remove ${name}_NEXT`);
     }
-    if (!names.some(set)) {
+    if (!names.some(set) && !(endpoint === 'documents' && appTokensSet(env))) {
       if (endpoint === 'registry') add('info', 'registry_open', `${e.token} is not set: ${e.route} answers without a token, as Keystone reads it today`);
       else add('info', 'token_unset', `${e.token}${e.secret ? ` and ${e.secret} are` : ' is'} not set: ${e.route} is disabled (503)`);
     }
@@ -119,6 +119,31 @@ export function checkConfig(env: Env, { production }: { production: boolean }): 
   // Cursus is told by its token (POST /api/documents): its secret alone opens nothing (request « lot 16 »).
   if (!set('CODEX_CURSUS_TOKEN') && !set('CODEX_CURSUS_TOKEN_NEXT') && (set('CODEX_CURSUS_SECRET') || set('CODEX_CURSUS_SECRET_NEXT'))) {
     add('warn', 'cursus_token_required', 'CODEX_CURSUS_SECRET is set without CODEX_CURSUS_TOKEN: Cursus is told by its token, its routes stay disabled (503)');
+  }
+  // POST /api/documents: one token per application (CODEX_DOCUMENTS_TOKENS), or the shared token of the transition.
+  if (appTokensSet(env)) {
+    const { pairs, problems } = parseAppTokens(env[DOCUMENTS_TOKENS]);
+    for (const p of problems) {
+      const why = p.reason === 'cursus' ? 'Cursus files with its own token (CODEX_CURSUS_TOKEN)'
+        : p.reason === 'unknown_tool' ? `not an application that may file documents (${DEPOSIT_APPS.join(', ')})` : 'not a tool=token pair';
+      add('error', 'documents_tokens_invalid', `${DOCUMENTS_TOKENS}, entry ${p.entry}: ${why}; it is ignored`);
+    }
+    if (!pairs.length) add('error', 'documents_tokens_invalid', `${DOCUMENTS_TOKENS} holds no valid tool=token pair: POST /api/documents refuses every call`);
+    for (const p of pairs) {
+      const name = `${DOCUMENTS_TOKENS} (${p.tool})`;
+      values.push({ name, value: p.token });
+      if (/\s/.test(p.token)) add('error', 'token_invalid', `${name} holds a space: no Authorization header can carry it`);
+      else if (p.token.length < MIN_TOKEN_LENGTH || new Set(p.token).size < 10) {
+        add('error', 'token_weak', `${name} is too short or too simple to resist guessing (at least ${MIN_TOKEN_LENGTH} varied characters; generate one with: openssl rand -base64 32)`);
+      }
+    }
+    for (const p of pairs) {
+      const other = pairs.find((q) => q.token === p.token && q.tool !== p.tool);
+      if (other && p.tool < other.tool) add('error', 'documents_tokens_shared', `${DOCUMENTS_TOKENS}: ${p.tool} and ${other.tool} have the same token, which then tells neither: their deposits are refused`);
+    }
+    if (set('CODEX_DOCUMENTS_TOKEN') || set('CODEX_DOCUMENTS_TOKEN_NEXT')) add('warn', 'documents_token_ignored', `CODEX_DOCUMENTS_TOKEN is set beside ${DOCUMENTS_TOKENS}: it no longer opens POST /api/documents; remove it once every application has its own token`);
+  } else if (set('CODEX_DOCUMENTS_TOKEN') || set('CODEX_DOCUMENTS_TOKEN_NEXT')) {
+    add('warn', 'documents_token_shared', `CODEX_DOCUMENTS_TOKEN is one token for every application: the caller of POST /api/documents is not told, nor its sourceRef prefix and legal hold checked; give each application its own with ${DOCUMENTS_TOKENS} (tool=token,…)`);
   }
   // One value under two names: whoever holds one credential holds the other (a secret equal to a token travels in a header).
   for (let i = 0; i < values.length; i++) {

@@ -74,6 +74,53 @@ create or replace trigger documents_version before update on documents for each 
 `;
 
 /**
+ * What is approved stays as it was approved, whatever writes it (an action, a script, a statement typed on the
+ * server): the database refuses (errcode insufficient_privilege, as the journal's triggers)
+ * - any change of a revision in force or superseded, except what follows it: in force → superseded with its day
+ *   (lib/lifecycle.ts putInForce), and the cascade of a reclassification of its document (doc_id);
+ * - any change of a decided step of a circuit (its date is set: the author's step, an approval) and of any step of a
+ *   closed circuit;
+ * - any change of a closed circuit (its outcome is set), except the cascade of a reclassification (doc_id).
+ * An UPDATE that leaves the row as it was passes. Deletion is not guarded here: the only one, the destruction of a record
+ * by its application (lib/app-records.ts), removes its revisions with the document. Installed at every start, like the
+ * journal's triggers; a migration must never drop or rename the columns these functions name without changing them.
+ */
+const FROZEN_APPROVALS = `
+create or replace function revisions_frozen() returns trigger language plpgsql as $$
+begin
+  if old.status in ('in_force', 'superseded')
+    and (to_jsonb(new) - 'doc_id') is distinct from (to_jsonb(old) - 'doc_id')
+    and not (old.status = 'in_force' and new.status = 'superseded'
+      and (to_jsonb(new) - 'doc_id' - 'status' - 'superseded_at') = (to_jsonb(old) - 'doc_id' - 'status' - 'superseded_at')) then
+    raise exception 'revision % is % and cannot be changed', old.letter, old.status using errcode = 'insufficient_privilege';
+  end if;
+  return new;
+end $$;
+create or replace trigger revisions_frozen before update on revisions for each row execute function revisions_frozen();
+create or replace function workflows_frozen() returns trigger language plpgsql as $$
+begin
+  if old.outcome is not null and (to_jsonb(new) - 'doc_id') is distinct from (to_jsonb(old) - 'doc_id') then
+    raise exception 'circuit % is closed (%) and cannot be changed', old.id, old.outcome using errcode = 'insufficient_privilege';
+  end if;
+  return new;
+end $$;
+create or replace trigger workflows_frozen before update on workflows for each row execute function workflows_frozen();
+create or replace function workflow_steps_frozen() returns trigger language plpgsql set search_path = codex as $$
+begin
+  if to_jsonb(new) is distinct from to_jsonb(old) then
+    if old.date is not null then
+      raise exception 'step % of circuit % is decided and cannot be changed', old.idx, old.workflow_id using errcode = 'insufficient_privilege';
+    end if;
+    if exists (select 1 from workflows w where w.id = old.workflow_id and w.outcome is not null) then
+      raise exception 'circuit % is closed: its steps cannot be changed', old.workflow_id using errcode = 'insufficient_privilege';
+    end if;
+  end if;
+  return new;
+end $$;
+create or replace trigger workflow_steps_frozen before update on workflow_steps for each row execute function workflow_steps_frozen();
+`;
+
+/**
  * Text search on the record (/recherche, lib/queries.ts searchDocs).
  * codex_fold folds a text as lib/search.ts fold does: canonical decomposition (NFD), combining accents U+0300–U+036F
  * removed, then lower case by full Unicode case mapping (a capital sigma ending a word becomes a final sigma, ẞ becomes
@@ -187,6 +234,7 @@ function pgliteRemedy(target: string | undefined): string {
 async function installCompanions(q: SqlQueryable): Promise<void> {
   await q.exec(AUDIT_APPEND_ONLY);
   await q.exec(DOCUMENT_VERSION);
+  await q.exec(FROZEN_APPROVALS);
   await q.exec(documentSearch(await foldCollation(q)));
 }
 

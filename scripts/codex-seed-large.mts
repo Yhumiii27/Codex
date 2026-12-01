@@ -213,7 +213,7 @@ async function main() {
             if (x.docId === id && x.status === 'superseded') x.superseded = revs[i + 1]?.approved ?? null;
           });
           const state = r.weighted([['active', 92], ['obsolete', 5], ['archived', 3]] as const);
-          const status = state !== 'active' ? state : inForce ? 'in_force' : working ? (revs.find((x) => x.docId === id && x.letter === working)!.status) : 'draft';
+          const status = state !== 'active' ? state : inForce ? 'in_force' : working ? (revs.find((x) => x.docId === id && x.letter === working)!.status as 'draft' | 'in_review' | 'approved') : 'draft';
           const external = origin === 'externe';
           docs.push({
             id, title: `${t.labelFr} — ${r.pick(SUBJECTS)} ${r.pick(QUALIFIERS)} ${1 + r.int(60)}`, origin, attachment, projectCode, programCode, family: t.family, typeCode: t.code,

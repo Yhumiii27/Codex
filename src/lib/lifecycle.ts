@@ -149,7 +149,7 @@ export async function refreshHeadline(tx: Tx, docId: string) {
   const revs = await tx.select().from(s.revisions).where(eq(s.revisions.docId, docId)).orderBy(asc(s.revisions.id));
   const inForce = revs.findLast((r) => r.status === 'in_force');
   const working = revs.findLast((r) => r.status === 'draft' || r.status === 'in_review' || r.status === 'approved');
-  const status = d.state !== 'active' ? d.state : inForce ? 'in_force' : working ? working.status : 'draft';
+  const status = d.state !== 'active' ? d.state : inForce ? 'in_force' : working ? (working.status as 'draft' | 'in_review' | 'approved') : 'draft';
   await tx.update(s.documents).set({ status, revInForce: inForce?.letter ?? null, revWorking: working?.letter ?? null }).where(eq(s.documents.id, docId));
 }
 

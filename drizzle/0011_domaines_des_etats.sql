@@ -1,0 +1,16 @@
+ALTER TABLE "codex"."change_requests" ADD CONSTRAINT "change_requests_kind_check" CHECK ("codex"."change_requests"."kind" in ('modification', 'obsolescence'));--> statement-breakpoint
+ALTER TABLE "codex"."change_requests" ADD CONSTRAINT "change_requests_status_check" CHECK ("codex"."change_requests"."status" in ('submitted', 'accepted', 'rejected', 'implemented'));--> statement-breakpoint
+ALTER TABLE "codex"."doc_types" ADD CONSTRAINT "doc_types_retention_trigger_check" CHECK ("codex"."doc_types"."retention_trigger" in ('creation', 'in_force', 'superseded', 'project_end', 'contract_end', 'fiscal_year_end', 'expiry', 'asset_life', 'employee_departure', 'permanent'));--> statement-breakpoint
+ALTER TABLE "codex"."doc_types" ADD CONSTRAINT "doc_types_retention_disposition_check" CHECK ("codex"."doc_types"."retention_disposition" in ('destroy', 'review', 'archive', 'permanent'));--> statement-breakpoint
+ALTER TABLE "codex"."doc_types" ADD CONSTRAINT "doc_types_conf_default_check" CHECK ("codex"."doc_types"."conf_default" in ('public', 'restreint', 'interne', 'confidentiel', 'tres_confidentiel'));--> statement-breakpoint
+ALTER TABLE "codex"."documents" ADD CONSTRAINT "documents_origin_check" CHECK ("codex"."documents"."origin" in ('interne', 'externe'));--> statement-breakpoint
+ALTER TABLE "codex"."documents" ADD CONSTRAINT "documents_attachment_check" CHECK ("codex"."documents"."attachment" in ('none', 'project', 'research', 'capex'));--> statement-breakpoint
+ALTER TABLE "codex"."documents" ADD CONSTRAINT "documents_conf_check" CHECK ("codex"."documents"."conf" in ('public', 'restreint', 'interne', 'confidentiel', 'tres_confidentiel'));--> statement-breakpoint
+ALTER TABLE "codex"."documents" ADD CONSTRAINT "documents_state_check" CHECK ("codex"."documents"."state" in ('active', 'obsolete', 'archived'));--> statement-breakpoint
+ALTER TABLE "codex"."documents" ADD CONSTRAINT "documents_status_check" CHECK ("codex"."documents"."status" in ('draft', 'in_review', 'approved', 'in_force', 'obsolete', 'archived'));--> statement-breakpoint
+ALTER TABLE "codex"."documents" ADD CONSTRAINT "documents_retention_trigger_check" CHECK ("codex"."documents"."retention_trigger" in ('creation', 'in_force', 'superseded', 'project_end', 'contract_end', 'fiscal_year_end', 'expiry', 'asset_life', 'employee_departure', 'permanent'));--> statement-breakpoint
+ALTER TABLE "codex"."documents" ADD CONSTRAINT "documents_retention_disposition_check" CHECK ("codex"."documents"."retention_disposition" in ('destroy', 'review', 'archive', 'permanent'));--> statement-breakpoint
+ALTER TABLE "codex"."functions" ADD CONSTRAINT "functions_scope_check" CHECK ("codex"."functions"."scope" in ('global', 'department', 'project', 'research'));--> statement-breakpoint
+ALTER TABLE "codex"."revisions" ADD CONSTRAINT "revisions_status_check" CHECK ("codex"."revisions"."status" in ('draft', 'in_review', 'approved', 'in_force', 'superseded', 'cancelled'));--> statement-breakpoint
+ALTER TABLE "codex"."scheduler_runs" ADD CONSTRAINT "scheduler_runs_status_check" CHECK ("codex"."scheduler_runs"."status" in ('running', 'ok', 'skipped', 'error'));--> statement-breakpoint
+ALTER TABLE "codex"."workflows" ADD CONSTRAINT "workflows_outcome_check" CHECK ("codex"."workflows"."outcome" in ('approved', 'rejected', 'recalled'));

@@ -196,3 +196,49 @@ describe('POST /api/documents: idempotence and file fingerprint', () => {
     expect(readdirSync(FILES_DIR)).toEqual([]);
   });
 });
+
+describe('POST /api/documents: one token per application (CODEX_DOCUMENTS_TOKENS)', () => {
+  const ARCHE = 'Arch3-t0ken-0f-th1rty-tw0-v4r1ed-ch4rs-x';
+  const INGENIUM = 'Ing3n1um-t0ken-0f-th1rty-tw0-v4r1ed-chrs';
+  const as = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const codes = (body: { issues: { field: string; code: string }[] }) => body.issues.map((i) => `${i.field}:${i.code}`);
+  beforeEach(() => vi.stubEnv('CODEX_DOCUMENTS_TOKENS', `arche=${ARCHE}, ingenium=${INGENIUM}`));
+
+  it('tells the application by its token and journals it; the shared token no longer opens the endpoint', async () => {
+    const res = await send(withFile(), '', as(ARCHE));
+    expect(res.status).toBe(201);
+    const journal = await db().select().from(s.auditLog).where(eq(s.auditLog.docId, res.body.id));
+    expect(journal.map((e) => [e.userId, e.action, e.data?.app])).toEqual([['codex', 'upload', 'arche']]);
+    expect((await send(withFile({ ...META, sourceRef: `${REF}-b` }), '', as(TOKEN))).status).toBe(401);
+  });
+
+  it('takes a sourceRef under the caller\'s own code only, before telling anything about another application\'s reference', async () => {
+    await send(withFile(), '', as(ARCHE));
+    // Ingenium sends Arche's reference: refused as such, never answered as a replay of Arche's document.
+    const res = await send(withFile(), '', as(INGENIUM));
+    expect(res.status).toBe(400);
+    expect(codes(res.body)).toEqual(['sourceRef:source_ref_caller']);
+    expect(res.body.id).toBeUndefined();
+    const own = await send(withFile({ ...META, sourceRef: 'ingenium:livrable/HLT-026/PID-01/B' }), '', as(INGENIUM));
+    expect(own.status).toBe(201);
+  });
+
+  it('lets only an application with the right set a legal hold (Arche, CX-07)', async () => {
+    const refused = await send(withFile({ ...META, sourceRef: 'ingenium:livrable/x', legalHold: true }), '', as(INGENIUM));
+    expect(refused.status).toBe(400);
+    expect(codes(refused.body)).toEqual(['legalHold:legal_hold_app']);
+    const held = await send(withFile({ ...META, legalHold: true }), '', as(ARCHE));
+    expect(held).toMatchObject({ status: 201, body: { legalHold: true } });
+    const journal = await db().select().from(s.auditLog).where(eq(s.auditLog.docId, held.body.id));
+    expect(journal.map((e) => [e.action, e.data?.app])).toEqual([['upload', 'arche'], ['hold', 'arche']]);
+  });
+
+  it('refuses a request that tells no application: a signature alone, or a token two applications share', async () => {
+    vi.stubEnv('CODEX_DOCUMENTS_TOKENS', `arche=${ARCHE},ingenium=${ARCHE}`);
+    expect((await send(withFile(), '', as(ARCHE))).status).toBe(401);
+    vi.stubEnv('CODEX_DOCUMENTS_TOKENS', 'nobody');
+    vi.stubEnv('CODEX_DOCUMENTS_SECRET', SECRET);
+    expect((await send(withFile(), '', {}, SECRET)).status).toBe(401);
+    expect(await documents()).toHaveLength(0);
+  });
+});

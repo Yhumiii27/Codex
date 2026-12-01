@@ -189,7 +189,7 @@ export async function seed(db: Db, mode: SeedMode = 'demo') {
       const inForce = revRows.find((r) => r.status === 'in_force');
       const working = revRows.find((r) => r.status === 'draft' || r.status === 'in_review');
       const state = demo.state ?? 'active';
-      const status = state !== 'active' ? state : inForce ? 'in_force' : working ? working.status : 'draft';
+      const status = state !== 'active' ? state : inForce ? 'in_force' : working ? (working.status as 'draft' | 'in_review') : 'draft';
 
       await tx.insert(s.documents).values({
         id, title: demo.title, origin, attachment, projectCode: demo.project ?? null, programCode: demo.program ?? null,
