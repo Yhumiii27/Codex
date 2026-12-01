@@ -6,7 +6,7 @@ Points d'entrée prévus par `docs/modele-cible.md` §1 pour les applications vo
 |---|---|---|---|
 | `/api/registry` | `GET` | Keystone | aucune par défaut (lecture seule, réseau du groupe) ; jeton `CODEX_REGISTRY_TOKEN` s'il est défini |
 | `/api/import` | `POST` | outil de migration | jeton `CODEX_IMPORT_TOKEN` et/ou signature `CODEX_IMPORT_SECRET` |
-| `/api/documents` | `POST` | applications du groupe (Arche) | jeton `CODEX_DOCUMENTS_TOKEN` et/ou signature `CODEX_DOCUMENTS_SECRET` |
+| `/api/documents` | `POST` | applications du groupe (Arche, Ingenium…) | jeton propre à chaque application `CODEX_DOCUMENTS_TOKENS` (transition : jeton commun `CODEX_DOCUMENTS_TOKEN`) et/ou signature `CODEX_DOCUMENTS_SECRET` |
 | `/api/documents` (enregistrements), `/api/documents/{id}/file`, `/api/documents/{id}/destroy` | `POST`, `GET`, `POST` | Cursus (dossier du personnel, demande « lot 16 ») | jeton `CODEX_CURSUS_TOKEN` (obligatoire) et signature `CODEX_CURSUS_SECRET` si elle est définie |
 | `/api/integrations/vigie` | `POST` | Vigie (webhook) | jeton `VIGIE_WEBHOOK_TOKEN` et/ou signature `VIGIE_WEBHOOK_SECRET` |
 | `/api/health` | `GET`, `HEAD` | supervision | aucune (200 ou 503, sans détail : `docs/exploitation.md`) |
@@ -24,14 +24,15 @@ lisent dans les vues `pub_` du serveur commun (`pub_documents`, `pub_revisions_d
 | Variable | Rôle |
 |---|---|
 | `CODEX_IMPORT_TOKEN`, `CODEX_IMPORT_SECRET` | Jeton et secret de signature de `/api/import` (voir « Authentification »). Ni l'un ni l'autre : l'import est **désactivé** (503). |
-| `CODEX_DOCUMENTS_TOKEN`, `CODEX_DOCUMENTS_SECRET` | Jeton et secret de signature de `POST /api/documents`, propres à ce point d'entrée (jamais ceux de l'import). Ni l'un ni l'autre : le dépôt est **désactivé** (503). |
+| `CODEX_DOCUMENTS_TOKENS` | Un jeton par application qui dépose : paires `outil=jeton` séparées par des virgules (`arche=…,ingenium=…`), outils du registre de Norma qui peuvent déposer (`keystone`, `vigie`, `arche`, `crucible`, `clavis`, `matrix`, `modulus`, `vector`, `ingenium` ; Cursus garde `CODEX_CURSUS_TOKEN`). Le jeton désigne l'application : voir « Application identifiée par son jeton ». Posée, elle remplace `CODEX_DOCUMENTS_TOKEN`, qui n'ouvre plus le dépôt. Rotation : la même application deux fois dans la liste, ancien et nouveau jeton. |
+| `CODEX_DOCUMENTS_TOKEN`, `CODEX_DOCUMENTS_SECRET` | Jeton commun (transition, tant que `CODEX_DOCUMENTS_TOKENS` n'est pas posée : l'appelant n'est pas identifié, avertissement `documents_token_shared` au démarrage) et secret de signature de `POST /api/documents`, propres à ce point d'entrée (jamais ceux de l'import). Ni jeton ni secret : le dépôt est **désactivé** (503). |
 | `CODEX_MAX_FILE_MB` | Taille maximale d'un fichier, en Mo, la même pour l'import et pour les dépôts à l'écran (50 par défaut ; 250 au plus avec `CODEX_STORAGE=sharepoint`). Remplace `CODEX_IMPORT_MAX_MB`, qui n'est plus lue. |
 | `CODEX_FILE_EXTENSIONS` | Extensions admises (liste complète) ; par défaut, voir le README, « Fichiers déposés ». |
 | `CODEX_CLAMD`, `CODEX_CLAMD_TIMEOUT_MS`, `CODEX_CLAMD_ON_ERROR` | Analyse antivirus par clamd avant stockage ; absente : pas d'analyse. Voir le README, « Fichiers déposés ». |
 | `CODEX_CURSUS_TOKEN`, `CODEX_CURSUS_SECRET` | Jeton et secret de Cursus : dépôt, lecture et destruction de ses enregistrements (voir « Enregistrements du dossier du personnel (Cursus) »). Sans jeton, ces routes sont **désactivées** (503), même avec un secret. |
 | `VIGIE_WEBHOOK_TOKEN`, `VIGIE_WEBHOOK_SECRET` | Jeton et secret de signature de `/api/integrations/vigie`. Ni l'un ni l'autre : le webhook est **désactivé** (503). |
 | `CODEX_REGISTRY_TOKEN` | Jeton de `GET /api/registry`. Absente (défaut) : le registre est **ouvert**, comme Keystone le lit aujourd'hui. |
-| `…_NEXT` | Seconde valeur de chacune des neuf variables ci-dessus, acceptée à côté de la première pendant une rotation. |
+| `…_NEXT` | Seconde valeur de chacune des neuf variables ci-dessus (pas de `CODEX_DOCUMENTS_TOKENS` : sa rotation liste deux fois la même application), acceptée à côté de la première pendant une rotation. |
 | `CODEX_SIGNATURE_WINDOW_S` | Fenêtre de validité d'une requête signée, en secondes de part et d'autre de son horodatage (300 par défaut, de 30 à 3 600). |
 | `CODEX_RATE_IMPORT`, `CODEX_RATE_DOCUMENTS`, `CODEX_RATE_CURSUS`, `CODEX_RATE_VIGIE`, `CODEX_RATE_REGISTRY` | Requêtes admises par adresse de client (600, 600, 600, 600 et 300 par minute par défaut ; voir « Limites de débit »). |
 | `CODEX_RATE_TOKEN_FAILURES` | Jetons refusés admis par adresse de client sur `/api/import`, `/api/documents` et `/api/integrations/vigie` (20 par 15 minutes par défaut). |
@@ -77,7 +78,7 @@ Chaque point d'entrée accepte deux preuves, réglées séparément ; **celles q
 | Point d'entrée | Jeton (`Authorization: Bearer …`) | Signature HMAC | Rien de défini |
 |---|---|---|---|
 | `POST /api/import` | `CODEX_IMPORT_TOKEN` | `CODEX_IMPORT_SECRET` | 503 `disabled` |
-| `POST /api/documents` | `CODEX_DOCUMENTS_TOKEN` | `CODEX_DOCUMENTS_SECRET` | 503 `disabled` |
+| `POST /api/documents` | `CODEX_DOCUMENTS_TOKENS` (un par application ; transition : `CODEX_DOCUMENTS_TOKEN`) | `CODEX_DOCUMENTS_SECRET` | 503 `disabled` |
 | Cursus : `POST /api/documents`, `GET …/{id}/file`, `POST …/{id}/destroy` | `CODEX_CURSUS_TOKEN` (exigé : il désigne Cursus) | `CODEX_CURSUS_SECRET` | 503 `disabled` |
 | `POST /api/integrations/vigie` | `VIGIE_WEBHOOK_TOKEN` | `VIGIE_WEBHOOK_SECRET` | 503 `disabled` |
 | `GET /api/registry` | `CODEX_REGISTRY_TOKEN` | — (un `GET` n'a pas de corps) | ouvert |
@@ -545,7 +546,28 @@ en vigueur dès le dépôt et sans circuit (voir « Enregistrements du dossier d
 Mêmes conventions, même corps et même simulation (`?dryRun=1`) que l'import (voir plus haut « Format de la requête » et
 « Simulation ») : `multipart/form-data` avec une partie `meta` et une partie `file`, ou `application/json` sans fichier.
 Le fichier passe les mêmes contrôles (taille, format, antivirus) et les mêmes refus (413, 415, 422, 503). Authentification
-propre : `CODEX_DOCUMENTS_TOKEN` et/ou `CODEX_DOCUMENTS_SECRET`.
+propre : le jeton de l'application (`CODEX_DOCUMENTS_TOKENS`, ou pendant la transition le jeton commun
+`CODEX_DOCUMENTS_TOKEN`) et/ou `CODEX_DOCUMENTS_SECRET`.
+
+### Application identifiée par son jeton
+
+Avec `CODEX_DOCUMENTS_TOKENS` (audit du 1er décembre 2026), chaque application a son jeton, et c'est lui qui la
+désigne :
+
+- **préfixe** : `sourceRef` commence par le code de l'application (`arche:…` pour le jeton d'Arche) ; sinon **400**
+  `source_ref_caller`, vérifié avant toute recherche (une application n'apprend rien de ce qu'une autre a déposé) ;
+- **gel juridique** : `legalHold: true` réservé aux applications qui en ont le droit, aujourd'hui **Arche** (demande CX-07,
+  décision D-29) ; une autre reçoit **400** `legal_hold_app` ;
+- **journal** : l'application est gardée avec le dépôt (`data.app` des entrées « Dépôt » et « Gel juridique ») et dans le
+  journal technique (`document filed`, champ `app`) ;
+- **refus** : une requête qui ne désigne aucune application (signature seule, jeton inconnu, jeton donné à deux
+  applications) reçoit **401**. Le jeton commun `CODEX_DOCUMENTS_TOKEN` n'est plus accepté.
+
+**Transition** : tant que `CODEX_DOCUMENTS_TOKENS` n'est pas posée, le jeton commun reste accepté comme avant (appelant
+inconnu, préfixe et gel non contrôlés) et Codex l'écrit au démarrage (`documents_token_shared`). Pour passer : générer un
+jeton par application (`openssl rand -base64 32`), le donner à chacune, poser `CODEX_DOCUMENTS_TOKENS`, puis retirer
+`CODEX_DOCUMENTS_TOKEN`. Erreurs de configuration au démarrage : `documents_tokens_invalid` (paire illisible, outil
+inconnu ou `cursus`), `documents_tokens_shared` (un jeton pour deux applications), `token_weak`.
 
 ### Métadonnées
 
@@ -583,7 +605,7 @@ propriétaire le soumet ensuite à validation dans Codex.
 | **201** | `{"id","revision":"A","version","status":"draft","file","href","warnings"}` (`version` : `"A.1"`, ou `null` sans fichier ; `"legalHold":true` en plus quand le gel a été posé) + `Location: /documents/<id>` |
 | **200** | `{"id","href","replayed":true}` : la même `sourceRef` déjà déposée, avec le même fichier (ou sans fichier les deux fois) ; rien n'est créé. `id` est l'identifiant actuel du document. |
 | **200** | `{"dryRun":true,"id","warnings"}` : simulation |
-| **400** | `{"error":"validation","issues","warnings"}` ; codes en plus de ceux de l'import : `not_allowed`, `invalid_source_ref`, `owner_ambiguous`, `file_required`, `invalid_type` (`legalHold`) |
+| **400** | `{"error":"validation","issues","warnings"}` ; codes en plus de ceux de l'import : `not_allowed`, `invalid_source_ref`, `owner_ambiguous`, `file_required`, `invalid_type` (`legalHold`), `source_ref_caller`, `legal_hold_app` (application identifiée par son jeton) |
 | **409** | `{"error":"source_ref_reused","id"}` : la `sourceRef` a déjà servi pour un **autre** fichier ; rien n'est créé |
 | **422** | `{"error":"sha256_mismatch","expected","actual"}` : le fichier reçu n'a pas l'empreinte annoncée ; rien n'est stocké |
 | autres | comme l'import : 401, 503 `disabled`, 413, 415, 422 `file_infected`, 503 `scan_unavailable`, 429, 500 |
@@ -591,10 +613,10 @@ propriétaire le soumet ensuite à validation dans Codex.
 ### Exemple
 
 ```bash
-export CODEX_DOCUMENTS_TOKEN=…
+export ARCHE_TOKEN=…   # le jeton d'Arche de CODEX_DOCUMENTS_TOKENS
 SHA=$(sha256sum business-case-v2.pdf | cut -d' ' -f1)
 curl -s -X POST "$CODEX/api/documents" \
-  -H "Authorization: Bearer $CODEX_DOCUMENTS_TOKEN" \
+  -H "Authorization: Bearer $ARCHE_TOKEN" \
   -F "meta={\"sourceRef\":\"arche:dossier/CPX-APM-2026-01/business_case/v2\",\"title\":\"Business Case — Cadrage, v2\",\"typeCode\":\"PRO\",\"department\":\"DIR\",\"ownerMatricule\":\"EMP-0042\",\"conf\":\"interne\",\"sha256\":\"$SHA\"}" \
   -F 'file=@./business-case-v2.pdf;type=application/pdf'
 # → 201 {"id":"PRO-DIR-0004","revision":"A","version":"A.1","status":"draft","file":true,"href":"/documents/PRO-DIR-0004","warnings":[]}

@@ -192,7 +192,10 @@ Aucun accès non conforme n'est à signaler à Matrix.
 
 - Mêmes migrations, même schéma, même code de requêtes (Drizzle avec le pilote node-postgres au lieu de PGlite).
 - Mêmes compléments posés à chaque démarrage : journal en ajout seul, version des documents, termes de recherche,
-  `codex_fold`, `codex_unbom`, collation `codex_fr`.
+  gel de ce qui est validé (`revisions_frozen`, `workflows_frozen`, `workflow_steps_frozen` : une révision en vigueur ou
+  remplacée, une étape décidée, un circuit clos ne se modifient plus, sauf le passage « en vigueur → remplacée » et la
+  cascade d'un reclassement ; audit du 1er décembre 2026), `codex_fold`, `codex_unbom`, collation `codex_fr`. Les colonnes
+  d'état ont leur domaine en base (contraintes `…_check`, migration `0011_domaines_des_etats`, Norma § 4).
 - Plusieurs processus Codex qui démarrent en même temps sur la même base : le premier prend un verrou consultatif
   (`pg_advisory_lock`), vérifie et migre la base, pose les fonctions ; les autres attendent, puis n'ont plus rien à
   faire. L'amorçage d'une base neuve se fait de même une seule fois (essayé : deux serveurs lancés ensemble sur une base

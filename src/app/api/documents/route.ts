@@ -3,7 +3,8 @@ import { importDocument, json } from '@/lib/importer';
 import { readDocumentRequest, refused } from '@/lib/import-request';
 import { currentRequest, logger, withRequestLog } from '@/lib/log';
 import { limitRequest } from '@/lib/ratelimit';
-import { bearerOf, checkBearer } from '@/lib/server-auth';
+import { appTokensSet } from '@/lib/integration-credentials';
+import { bearerOf, checkBearer, depositToolOf } from '@/lib/server-auth';
 
 // Deposit API for the other applications of the group (docs/api.md, « POST /api/documents »; Arche's request CX-03 in
 // REQUESTS.md): one new document per call, created as draft A.1 with its file, to be approved by a circuit as any other
@@ -13,6 +14,10 @@ import { bearerOf, checkBearer } from '@/lib/server-auth';
 // Cursus files the records of its personnel file here with its own token (CODEX_CURSUS_TOKEN, request « lot 16 »,
 // lib/records.ts): in force at once, without circuit, its SHA-256 always given; it reads and destroys them through
 // /api/documents/{id}/file and /api/documents/{id}/destroy.
+// With CODEX_DOCUMENTS_TOKENS (one token per application, lib/integration-credentials.ts), the token tells which
+// application files: its `sourceRef` must start with its own code, the legal hold is refused to an application that may
+// not set it (LEGAL_HOLD_APPS), and the application is journaled with the deposit. Without it, the single shared
+// CODEX_DOCUMENTS_TOKEN is still accepted during the transition, its caller unknown (a warning at start).
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
@@ -24,6 +29,12 @@ async function handlePost(req: Request) {
   // Counted once the token is checked: a client without it cannot spend the budget of the one holding it.
   const limited = limitRequest(req, endpoint);
   if (limited) return limited;
+  // One token per application: a request that names none of them (signature alone, a token two applications share) is refused.
+  const tool = endpoint === 'documents' ? depositToolOf(req) : null;
+  if (endpoint === 'documents' && appTokensSet() && !tool) {
+    logger('auth').warn('deposit refused: no application told by its token', { route: '/api/documents' });
+    return json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': 'Bearer realm="codex"' });
+  }
   const read = await readDocumentRequest(req, endpoint);
   if (read instanceof Response) return read;
   const { meta, file, dryRun } = read;
@@ -42,7 +53,7 @@ async function handlePost(req: Request) {
   }
 
   try {
-    const res = await importDocument(meta, file, { dryRun, mode: 'deposit', app: endpoint === 'cursus' ? 'cursus' : null });
+    const res = await importDocument(meta, file, { dryRun, mode: 'deposit', app: endpoint === 'cursus' ? 'cursus' : null, caller: tool });
     switch (res.kind) {
       case 'invalid':
         return json({ error: 'validation', issues: res.issues, warnings: res.warnings }, 400);
@@ -64,6 +75,8 @@ async function handlePost(req: Request) {
       case 'dry_run':
         return json({ dryRun: true, id: res.id, warnings: res.warnings }, 200);
       case 'created': {
+        // Which application filed it: told by its token, or unknown with the single shared token of the transition.
+        logger('deposit').info('document filed', { id: res.id, app: endpoint === 'cursus' ? 'cursus' : tool ?? 'unknown', legalHold: !!res.legalHold });
         const href = `/documents/${encodeURIComponent(res.id)}`;
         return json({ id: res.id, revision: res.revision, version: res.version, status: res.revStatus, file: res.file, ...(res.legalHold ? { legalHold: true } : {}), href, warnings: res.warnings }, 201, { Location: href });
       }

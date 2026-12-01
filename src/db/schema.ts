@@ -25,6 +25,30 @@ export type RevStatus = 'draft' | 'in_review' | 'approved' | 'in_force' | 'super
 export type DocState = 'active' | 'obsolete' | 'archived';
 export type RetentionTrigger = 'creation' | 'in_force' | 'superseded' | 'project_end' | 'contract_end' | 'fiscal_year_end' | 'expiry' | 'asset_life' | 'employee_departure' | 'permanent';
 export type Disposition = 'destroy' | 'review' | 'archive' | 'permanent';
+/** Headline status of a document (lib/lifecycle.ts refreshHeadline): its working revision's, `in_force`, or its state. */
+export type DocStatus = 'draft' | 'in_review' | 'approved' | 'in_force' | 'obsolete' | 'archived';
+export type FunctionScope = 'global' | 'department' | 'project' | 'research';
+export type WorkflowOutcome = 'approved' | 'rejected' | 'recalled';
+export type ChangeKind = 'modification' | 'obsolescence';
+
+// Domains of the state columns (Norma § 4, « les formats vivent dans la base »): each list holds every value of its type
+// (the `satisfies` and the Exact check below refuse a missing or a foreign one) and becomes the CHECK of its column.
+type Exact<T, L extends readonly T[]> = [T] extends [L[number]] ? L : never;
+const domain = <T extends string>() => <const L extends readonly T[]>(values: Exact<T, L>) => values;
+export const ORIGINS = domain<Origin>()(['interne', 'externe']);
+export const ATTACHMENTS = domain<Attachment>()(['none', 'project', 'research', 'capex']);
+export const CONFS = domain<Conf>()(['public', 'restreint', 'interne', 'confidentiel', 'tres_confidentiel']);
+export const REV_STATUSES = domain<RevStatus>()(['draft', 'in_review', 'approved', 'in_force', 'superseded', 'cancelled']);
+export const DOC_STATES = domain<DocState>()(['active', 'obsolete', 'archived']);
+export const DOC_STATUSES = domain<DocStatus>()(['draft', 'in_review', 'approved', 'in_force', 'obsolete', 'archived']);
+export const RETENTION_TRIGGERS = domain<RetentionTrigger>()(['creation', 'in_force', 'superseded', 'project_end', 'contract_end', 'fiscal_year_end', 'expiry', 'asset_life', 'employee_departure', 'permanent']);
+export const DISPOSITIONS = domain<Disposition>()(['destroy', 'review', 'archive', 'permanent']);
+export const FUNCTION_SCOPES = domain<FunctionScope>()(['global', 'department', 'project', 'research']);
+export const WORKFLOW_OUTCOMES = domain<WorkflowOutcome>()(['approved', 'rejected', 'recalled']);
+export const CHANGE_KINDS = domain<ChangeKind>()(['modification', 'obsolescence']);
+
+/** `column in ('a', 'b', …)`: the CHECK of a state column (a null passes: nullability is the column's own). */
+const oneOf = (column: AnyPgColumn, values: readonly string[]) => sql`${column} in (${sql.raw(values.map((v) => `'${v}'`).join(', '))})`;
 /** Who sees a saved search: its owner, the members of a department, or the whole group. */
 export type SearchScope = 'personal' | 'department' | 'group';
 /** Period of a search on one date of the documents (lib/search.ts Period), bounds included. */
@@ -133,7 +157,12 @@ export const docTypes = codex.table('doc_types', {
   source: text('source').notNull().default('deck'),
   active: boolean('active').notNull().default(true),
   sort: integer('sort').notNull().default(0),
-}, (t) => [check('doc_types_review_months', sql`${t.reviewMonths} is null or ${t.reviewMonths} between 1 and 240`)]);
+}, (t) => [
+  check('doc_types_review_months', sql`${t.reviewMonths} is null or ${t.reviewMonths} between 1 and 240`),
+  check('doc_types_retention_trigger_check', oneOf(t.retentionTrigger, RETENTION_TRIGGERS)),
+  check('doc_types_retention_disposition_check', oneOf(t.retentionDisposition, DISPOSITIONS)),
+  check('doc_types_conf_default_check', oneOf(t.confDefault, CONFS)),
+]);
 
 /** Functions that approval circuits are made of (Responsable qualité, Chef de projet…). */
 export const functions = codex.table('functions', {
@@ -141,9 +170,9 @@ export const functions = codex.table('functions', {
   labelFr: text('label_fr').notNull(),
   labelEn: text('label_en').notNull(),
   /** Where the holder is looked up: one person for the group, per department, per project or per research programme. */
-  scope: text('scope').$type<'global' | 'department' | 'project' | 'research'>().notNull(),
+  scope: text('scope').$type<FunctionScope>().notNull(),
   sort: integer('sort').notNull().default(0),
-});
+}, (t) => [check('functions_scope_check', oneOf(t.scope, FUNCTION_SCOPES))]);
 
 export const functionHolders = codex.table('function_holders', {
   id: serial('id').primaryKey(),
@@ -290,7 +319,7 @@ export const documents = codex.table(
     lang: text('lang'),
     state: text('state').$type<DocState>().notNull().default('active'),
     /** Headline status for lists and filters, kept in step with the revisions (see lib/lifecycle.ts). */
-    status: text('status').notNull(),
+    status: text('status').$type<DocStatus>().notNull(),
     /** Letter of the revision in force, and of the revision being drafted or reviewed. */
     revInForce: text('rev_in_force'),
     revWorking: text('rev_working'),
@@ -366,6 +395,13 @@ export const documents = codex.table(
     // A record of the personnel file tied to nobody (OPCO file, lib/records.ts PERSONLESS_SUBTYPES, D-36) never names a person.
     check('documents_record_subject_check', sql`${t.typeCode} <> 'DPE' OR ${t.subtype} IS DISTINCT FROM 'Pièce de dossier OPCO' OR ${t.subjectMatricule} IS NULL`),
     index('documents_subject').on(t.subjectMatricule).where(sql`${t.subjectMatricule} is not null`),
+    check('documents_origin_check', oneOf(t.origin, ORIGINS)),
+    check('documents_attachment_check', oneOf(t.attachment, ATTACHMENTS)),
+    check('documents_conf_check', oneOf(t.conf, CONFS)),
+    check('documents_state_check', oneOf(t.state, DOC_STATES)),
+    check('documents_status_check', oneOf(t.status, DOC_STATUSES)),
+    check('documents_retention_trigger_check', oneOf(t.retentionTrigger, RETENTION_TRIGGERS)),
+    check('documents_retention_disposition_check', oneOf(t.retentionDisposition, DISPOSITIONS)),
   ],
 );
 
@@ -541,6 +577,7 @@ export const revisions = codex.table(
     index('revisions_holder').on(t.holderId).where(sql`${t.holderId} is not null`),
     check('revisions_holder_open', sql`${t.holderId} is null or ${t.status} in ('draft', 'in_review')`),
     check('revisions_holder_since', sql`(${t.holderId} is null) = (${t.heldSince} is null)`),
+    check('revisions_status_check', oneOf(t.status, REV_STATUSES)),
   ],
 );
 
@@ -628,7 +665,7 @@ export const workflows = codex.table(
      * by the withdrawal of its document); recalled by its requester or a records manager before the last approval (the
      * revision goes back to draft).
      */
-    outcome: text('outcome').$type<'approved' | 'rejected' | 'recalled'>(),
+    outcome: text('outcome').$type<WorkflowOutcome>(),
     /** Who ended the workflow (last approver, rejecting approver, the one who recalled it, Vigie's withdrawal), and the day. */
     closedBy: text('closed_by').references(() => users.id),
     closedAt: date('closed_at', { mode: 'string' }),
@@ -644,6 +681,7 @@ export const workflows = codex.table(
     index('workflows_revision').on(t.revisionId),
     // The circuits a person requested: what /validations shows them (lib/queries.ts validationsPage).
     index('workflows_requester').on(t.requesterId),
+    check('workflows_outcome_check', oneOf(t.outcome, WORKFLOW_OUTCOMES)),
   ],
 );
 
@@ -678,13 +716,14 @@ export const workflowComments = codex.table(
 // ── Change requests (owned by Vigie, mirrored here) ─────────────────────
 
 export type ChangeStatus = 'submitted' | 'accepted' | 'rejected' | 'implemented';
+export const CHANGE_STATUSES = domain<ChangeStatus>()(['submitted', 'accepted', 'rejected', 'implemented']);
 
 export const changeRequests = codex.table(
   'change_requests',
   {
     /** Vigie reference (ECR-…). */
     id: text('id').primaryKey(),
-    kind: text('kind').$type<'modification' | 'obsolescence'>().notNull(),
+    kind: text('kind').$type<ChangeKind>().notNull(),
     docId: text('doc_id').notNull().references(docRef, cascade),
     requesterId: text('requester_id').notNull().references(() => users.id),
     reason: text('reason').notNull(),
@@ -718,6 +757,8 @@ export const changeRequests = codex.table(
     index('change_requests_doc').on(t.docId),
     index('change_requests_replacement').on(t.replacementId).where(sql`${t.replacementId} is not null`),
     check('change_requests_replacement', sql`${t.replacementId} is null or (${t.kind} = 'obsolescence' and ${t.replacementId} <> ${t.docId})`),
+    check('change_requests_kind_check', oneOf(t.kind, CHANGE_KINDS)),
+    check('change_requests_status_check', oneOf(t.status, CHANGE_STATUSES)),
   ],
 );
 
@@ -769,6 +810,11 @@ export type AuditText = { code: AuditTextCode; params: Record<string, AuditParam
 
 /** Structured part of a journal entry, next to its free `detail`. */
 export type AuditData = {
+  /**
+   * The application that filed a deposit (POST /api/documents), as its own token of CODEX_DOCUMENTS_TOKENS tells it
+   * (lib/integration-credentials.ts); absent for a deposit with the single shared token of the transition.
+   */
+  app?: string;
   /**
    * The detail as a code and its parameters, rendered in the reader's language in place of `detail` (Journal tab, record,
    * CSV export), for entries written since 18 October 2026; `detail` then keeps a form without words of either language
@@ -948,6 +994,7 @@ export const savedSearches = codex.table(
 
 /** What a scheduled task's last run came to (lib/scheduler.ts): 'skipped' when it had nothing it could do (busy, not possible here). */
 export type SchedulerStatus = 'running' | 'ok' | 'skipped' | 'error';
+export const SCHEDULER_STATUSES = domain<SchedulerStatus>()(['running', 'ok', 'skipped', 'error']);
 
 /**
  * One row per scheduled task (lib/scheduler.ts), shared by every Codex process on the database: the lease that lets one
@@ -968,7 +1015,7 @@ export const schedulerRuns = codex.table('scheduler_runs', {
   error: text('error'),
   /** When the process that ran it last plans the next run: start + interval. */
   nextAt: timestamp('next_at', { mode: 'string', withTimezone: true }),
-});
+}, (t) => [check('scheduler_runs_status_check', oneOf(t.status, SCHEDULER_STATUSES))]);
 
 /**
  * Signed integration requests already accepted (lib/server-auth.ts), kept until their timestamp leaves the window: the

@@ -320,3 +320,20 @@ describe('at start', () => {
     expect(ok).not.toHaveBeenCalled();
   });
 });
+
+describe('POST /api/documents: one token per application (CODEX_DOCUMENTS_TOKENS)', () => {
+  const OTHER = 'Zq8wE3rT6yU1iO4pA7sD0fG2hJ5kL9xC-vB+nM';
+  it('warns that the single shared token tells no application (transition)', () => {
+    expect(codes(dev({ CODEX_DOCUMENTS_TOKEN: TOKEN }), 'warn')).toEqual(['documents_token_shared']);
+  });
+
+  it('takes tool=token pairs, warns of the shared token left beside them, and refuses what it cannot read', () => {
+    expect(codes(prod({ CODEX_DOCUMENTS_TOKENS: `arche=${TOKEN}, ingenium=${OTHER}` }), 'error')).toEqual([]);
+    expect(codes(dev({ CODEX_DOCUMENTS_TOKENS: `arche=${TOKEN}` })).filter((c) => c === 'token_unset')).toHaveLength(3);
+    expect(codes(dev({ CODEX_DOCUMENTS_TOKENS: `arche=${TOKEN}`, CODEX_DOCUMENTS_TOKEN: OTHER }), 'warn')).toEqual(['documents_token_ignored']);
+    const bad = prod({ CODEX_DOCUMENTS_TOKENS: `arche=${TOKEN},cursus=${OTHER},nope=${OTHER},broken,ingenium=short` });
+    expect(codes(bad, 'error')).toEqual(['documents_tokens_invalid', 'documents_tokens_invalid', 'documents_tokens_invalid', 'token_weak']);
+    expect(JSON.stringify(bad)).not.toContain(OTHER);
+    expect(codes(prod({ CODEX_DOCUMENTS_TOKENS: `arche=${TOKEN},ingenium=${TOKEN}` }), 'error')).toEqual(['documents_tokens_shared']);
+  });
+});

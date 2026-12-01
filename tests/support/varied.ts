@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import { schema as s, type Db } from '@/db';
 import type { Conf, DocState } from '@/db/schema';
@@ -173,8 +173,15 @@ export async function variedMetadata(q: Db, seed: number, ids: string[]): Promis
       expiresAt: at(r, DAYS, 0.4),
       modifiedAt: r.pick(DAYS.slice(0, 8)),
     }).where(eq(s.documents.id, id));
-    // The revision in force: when it entered into force, and the effective date it was given.
-    await q.update(s.revisions).set({ inForceAt: r.pick(DAYS.slice(0, 7)), effectiveAt: at(r, DAYS, 0.5) }).where(and(eq(s.revisions.docId, id), eq(s.revisions.status, 'in_force')));
+    // The revision in force: when it entered into force, and the effective date it was given. A revision in force is
+    // frozen (src/db/index.ts FROZEN_APPROVALS): its history is written here with the guard off for this one transaction,
+    // which the owner of a test database may do (as tests/support/db.ts emptyTables does for the journal).
+    const dates = { inForceAt: r.pick(DAYS.slice(0, 7)), effectiveAt: at(r, DAYS, 0.5) };
+    await q.transaction(async (tx) => {
+      await tx.execute(sql`alter table revisions disable trigger revisions_frozen`);
+      await tx.update(s.revisions).set(dates).where(and(eq(s.revisions.docId, id), eq(s.revisions.status, 'in_force')));
+      await tx.execute(sql`alter table revisions enable trigger revisions_frozen`);
+    });
     // Changes of the record readers see (and some they do not: a working version, an entry about a revision).
     const entries = Array.from({ length: Math.floor(r.next() * 3) }, () => ({
       at: `${r.pick(DAYS.slice(0, 8))} ${r.pick(['08:00:00', '21:30:00', '22:30:00', '23:59:00'])}+00`, userId: 'manager', action: r.pick(['edit', 'reviewed', 'archive', 'restore', 'working', 'readers']), docId: id,
