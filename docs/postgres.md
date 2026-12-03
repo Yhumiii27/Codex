@@ -150,6 +150,7 @@ Inventaire du 1er novembre 2026 (code de `main`, `796e315`) :
 | Lecture reçue | registre des types par Keystone | API `GET /api/registry` | oui |
 | Lecture chez un autre outil (27 novembre 2026, D-33) | confidentialité et équipes des projets Keystone : `keystone.pub_projets` (colonne `confidentialite`) et `keystone.pub_equipes_projets`, recopiées dans `projects.confidentiality` et `project_team` (`src/server/integrations/keystone/confidentiality.ts`, tâche « keystone ») ; liens `lecture` de `codex_app` à accorder par Matrix (`docs/demandes/matrix-projets-confidentiels.md`) | vues `pub_` | oui (R2) |
 | Lecture reçue | 8 vues `codex.pub_*` (Keystone, Vigie, Arche, Crucible, Matrix) | vues `pub_`, droits du registre de Matrix | oui (R2) |
+| Publication (3 décembre 2026, Norma 2.4, contrat `taches-v1`) | tâches et approbations de « À traiter » des personnes liées à Clavis : table `published_tasks` (migration `0012_taches_publiees`, réécrite par `src/lib/published-tasks.ts` après chaque écriture et par la tâche « tasks »), vue `codex.pub_taches` d'après la requête de référence de `src/server/publications/definitions.ts`, à appliquer par Matrix avec le lien `lecture` de `matrix_app` (`docs/demandes/matrix-pub-taches.md`, brouillon) | vue `pub_` (Matrix) | oui (M-18) |
 
 Codex fournit une fonction `pub_` depuis le 5 novembre 2026 : **`codex.pub_editer(p_table, p_action, p_cle, p_valeurs,
 p_par, p_motif)`** (migration `0004_pub_editer`, demande M-19 de Matrix, D-30). La DSI corrige depuis la visionneuse de

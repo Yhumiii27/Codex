@@ -1031,3 +1031,69 @@ export const integrationSignatures = codex.table(
   },
   (t) => [index('integration_signatures_expires').on(t.expiresAt)],
 );
+
+// ── Tasks and approvals published to the suite (Norma 2.4, contract norma/contrats/taches-v1.md) ─────────────────
+
+export type TaskNature = 'tache' | 'approbation';
+export type TaskState = 'a_faire' | 'en_cours' | 'en_attente' | 'faite' | 'annulee';
+export type TaskResult = 'approuvee' | 'refusee';
+export type TaskPriority = 'normale' | 'haute';
+export type TaskAction = 'ouvrir' | 'commenter' | 'approuver' | 'refuser' | 'demarrer' | 'suspendre' | 'reprendre' | 'terminer';
+export const TASK_NATURES = domain<TaskNature>()(['tache', 'approbation']);
+export const TASK_STATES = domain<TaskState>()(['a_faire', 'en_cours', 'en_attente', 'faite', 'annulee']);
+export const TASK_RESULTS = domain<TaskResult>()(['approuvee', 'refusee']);
+export const TASK_PRIORITIES = domain<TaskPriority>()(['normale', 'haute']);
+export const TASK_ACTIONS = domain<TaskAction>()(['ouvrir', 'commenter', 'approuver', 'refuser', 'demarrer', 'suspendre', 'reprendre', 'terminer']);
+
+/**
+ * Projection of « À traiter » (lib/queries.ts myActions), the `taches_publiees` of the contract: one row per item and
+ * per person linked to Clavis, rewritten by lib/published-tasks.ts right after each write of the application and by the
+ * scheduled task « tasks ». The view codex.pub_taches (defined and applied by Matrix from the reference query of
+ * src/server/publications/definitions.ts) reads it; Codex never reads it back to decide anything. Items closed stay 30
+ * days (`faite`, `annulee`), then go. The contract's French codes are stored as such.
+ */
+export const publishedTasks = codex.table(
+  'published_tasks',
+  {
+    /** `<kind>:<reference>` (step:W-12-1, review:PRO-QUA-0001…): stable for the item. */
+    taskId: text('task_id').notNull(),
+    userId: text('user_id').notNull().references(() => users.id),
+    /** The recipient's Clavis person (`oid`, users.clavis_person_id). */
+    personId: uuid('person_id').notNull(),
+    nature: text('nature').$type<TaskNature>().notNull(),
+    type: text('type').notNull(),
+    typeLabel: text('type_label').notNull(),
+    typeLabelEn: text('type_label_en').notNull(),
+    /** The document's ID. */
+    objectRef: text('object_ref'),
+    /** Neutral (contract § 3): the ID alone for a document confidential or of a personnel file. */
+    title: text('title').notNull(),
+    state: text('state').$type<TaskState>().notNull(),
+    result: text('result').$type<TaskResult>(),
+    dueOn: date('due_on', { mode: 'string' }),
+    priority: text('priority').$type<TaskPriority>().notNull().default('normale'),
+    actions: text('actions').array().$type<TaskAction[]>().notNull(),
+    sensitive: boolean('sensitive').notNull().default(false),
+    /** Keystone project of the document, else null. */
+    projectCode: text('project_code'),
+    /** Absolute deep link (CODEX_PUBLIC_URL). */
+    link: text('link').notNull(),
+    version: text('version').notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.taskId, t.userId] }),
+    index('published_tasks_person').on(t.personId),
+    check('published_tasks_task_id_check', sql`${t.taskId} ~ '^[a-z]+:[^[:space:]]+$'`),
+    check('published_tasks_nature_check', oneOf(t.nature, TASK_NATURES)),
+    check('published_tasks_type_check', sql`${t.type} ~ '^[a-z][a-z_]{1,39}$'`),
+    check('published_tasks_labels_check', sql`btrim(${t.typeLabel}) <> '' and btrim(${t.typeLabelEn}) <> '' and btrim(${t.title}) <> '' and length(${t.title}) <= 300`),
+    check('published_tasks_state_check', oneOf(t.state, TASK_STATES)),
+    check('published_tasks_result_check', sql`${t.result} is null or (${t.result} in ('approuvee', 'refusee') and ${t.nature} = 'approbation' and ${t.state} = 'faite')`),
+    check('published_tasks_priority_check', oneOf(t.priority, TASK_PRIORITIES)),
+    check('published_tasks_actions_check', sql`${t.actions} <@ array[${sql.raw(TASK_ACTIONS.map((a) => `'${a}'`).join(', '))}]::text[]`),
+    check('published_tasks_link_check', sql`${t.link} ~ '^https?://[^[:space:]]+$'`),
+    check('published_tasks_version_check', sql`btrim(${t.version}) <> ''`),
+  ],
+);

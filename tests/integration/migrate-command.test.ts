@@ -71,12 +71,11 @@ describe('npm run db:migrate', () => {
     const last = code[code.length - 1];
     const db = await openDb(path.join(DATA, 'pglite'));
     await db.$client.exec(`insert into users (id, name, initials, role) values ('p1', 'P', 'P', 'collaborateur'), ('codex', 'Codex', 'CX', 'collaborateur')`);
-    // The last migration, 0011_domaines_des_etats, undone: its constraints (the domains of the state columns).
-    expect(last.tag).toBe('0011_domaines_des_etats');
-    const added = [...readFileSync(path.join(process.cwd(), 'drizzle', `${last.tag}.sql`), 'utf8').matchAll(/ALTER TABLE ("codex"\."\w+") ADD CONSTRAINT ("\w+")/g)];
-    expect(added.length).toBeGreaterThan(10);
+    // The last migration, 0012_taches_publiees, undone: its table (the projection of the published tasks).
+    expect(last.tag).toBe('0012_taches_publiees');
+    expect(readFileSync(path.join(process.cwd(), 'drizzle', `${last.tag}.sql`), 'utf8')).toContain('CREATE TABLE "codex"."published_tasks"');
     await db.$client.exec(`delete from codex.__drizzle_migrations where created_at = ${last.createdAt};
-      ${added.map(([, table, name]) => `alter table ${table} drop constraint ${name};`).join('\n')}`);
+      drop table codex.published_tasks;`);
     await db.$client.close();
     const pending = await run(['--check']);
     expect([pending.code, pending.stdout]).toEqual([1, expect.stringContaining(`Migration(s) en attente : ${last.tag}.`)]);

@@ -13,6 +13,7 @@ import { checkFilesNow } from './integrity';
 import { applyDuePendingDecisions, promoteDue } from './lifecycle';
 import { logger, serializeError } from './log';
 import { purgeOrphans } from './orphans';
+import { publishTasks } from './published-tasks';
 import { renameProvisional } from './provisional';
 import { intervalOf, SCHEDULE, schedulerEnabled, schedulerState, TASK_NAMES, type TaskName } from './scheduler-state';
 
@@ -67,6 +68,12 @@ export const TASKS: Record<TaskName, { run: (db: Db) => Promise<TaskOutcome> }> 
       const directors = d.status === 'ok' ? { directors: d.directors, directorsChanged: d.changed } : { directors: 'no_source' };
       const r = await syncKeystoneConfidentiality(db);
       return r.status === 'skipped' ? { status: 'skipped', summary: { reason: 'no_keystone_source', ...directors } } : { status: 'ok', summary: { projects: r.projects, changed: r.changed, team: r.team, members: r.members, ...directors } };
+    },
+  },
+  tasks: {
+    run: async (db) => {
+      const r = await publishTasks(db);
+      return r.status === 'skipped' ? { status: 'skipped', summary: { reason: r.reason } } : { status: 'ok', summary: { people: r.people, open: r.open, closed: r.closed, removed: r.removed } };
     },
   },
   orphans: {
