@@ -1,0 +1,36 @@
+CREATE TABLE "codex"."published_tasks" (
+	"task_id" text NOT NULL,
+	"user_id" text NOT NULL,
+	"person_id" uuid NOT NULL,
+	"nature" text NOT NULL,
+	"type" text NOT NULL,
+	"type_label" text NOT NULL,
+	"type_label_en" text NOT NULL,
+	"object_ref" text,
+	"title" text NOT NULL,
+	"state" text NOT NULL,
+	"result" text,
+	"due_on" date,
+	"priority" text DEFAULT 'normale' NOT NULL,
+	"actions" text[] NOT NULL,
+	"sensitive" boolean DEFAULT false NOT NULL,
+	"project_code" text,
+	"link" text NOT NULL,
+	"version" text NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "published_tasks_task_id_user_id_pk" PRIMARY KEY("task_id","user_id"),
+	CONSTRAINT "published_tasks_task_id_check" CHECK ("codex"."published_tasks"."task_id" ~ '^[a-z]+:[^[:space:]]+$'),
+	CONSTRAINT "published_tasks_nature_check" CHECK ("codex"."published_tasks"."nature" in ('tache', 'approbation')),
+	CONSTRAINT "published_tasks_type_check" CHECK ("codex"."published_tasks"."type" ~ '^[a-z][a-z_]{1,39}$'),
+	CONSTRAINT "published_tasks_labels_check" CHECK (btrim("codex"."published_tasks"."type_label") <> '' and btrim("codex"."published_tasks"."type_label_en") <> '' and btrim("codex"."published_tasks"."title") <> '' and length("codex"."published_tasks"."title") <= 300),
+	CONSTRAINT "published_tasks_state_check" CHECK ("codex"."published_tasks"."state" in ('a_faire', 'en_cours', 'en_attente', 'faite', 'annulee')),
+	CONSTRAINT "published_tasks_result_check" CHECK ("codex"."published_tasks"."result" is null or ("codex"."published_tasks"."result" in ('approuvee', 'refusee') and "codex"."published_tasks"."nature" = 'approbation' and "codex"."published_tasks"."state" = 'faite')),
+	CONSTRAINT "published_tasks_priority_check" CHECK ("codex"."published_tasks"."priority" in ('normale', 'haute')),
+	CONSTRAINT "published_tasks_actions_check" CHECK ("codex"."published_tasks"."actions" <@ array['ouvrir', 'commenter', 'approuver', 'refuser', 'demarrer', 'suspendre', 'reprendre', 'terminer']::text[]),
+	CONSTRAINT "published_tasks_link_check" CHECK ("codex"."published_tasks"."link" ~ '^https?://[^[:space:]]+$'),
+	CONSTRAINT "published_tasks_version_check" CHECK (btrim("codex"."published_tasks"."version") <> '')
+);
+--> statement-breakpoint
+ALTER TABLE "codex"."published_tasks" ADD CONSTRAINT "published_tasks_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "codex"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "published_tasks_person" ON "codex"."published_tasks" USING btree ("person_id");

@@ -248,6 +248,13 @@ Détail et inventaire : `docs/postgres.md`, « Échanges avec les autres outils 
     `REQUESTS.md`) : la migration échouerait, la vue en dépend. Une colonne publiée ne se retire ni ne se renomme ;
     un changement incompatible passe par une vue `…_v2`.
 
+- **Tâches et approbations publiées à la suite** (Norma 2.4, contrat `norma/contrats/taches-v1.md`, 3 décembre 2026) :
+  « À traiter » (`myActions`) de chaque personne liée à Clavis recopié dans `published_tasks` (migration 0012) par
+  `src/lib/published-tasks.ts` après chaque écriture (`refresh` de `src/lib/actions.ts`) et par la tâche « tasks » ;
+  requête de référence `codex.pub_taches` dans `src/server/publications/definitions.ts` (vue appliquée par Matrix,
+  brouillon `docs/demandes/matrix-pub-taches.md`) ; document confidentiel ou d'un dossier du personnel : `sensible`, titré
+  par son seul identifiant.
+
 ## Conventions
 
 - **Fidélité à la maquette** : `design/GED Groupe.dc.html`, Nocturne copié dans `src/app/nocturne.css`, un CSS module

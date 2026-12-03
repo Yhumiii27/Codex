@@ -85,6 +85,13 @@
       "when": 1796141421136,
       "tag": "0011_domaines_des_etats",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796290702121,
+      "tag": "0012_taches_publiees",
+      "breakpoints": true
     }
   ]
 }

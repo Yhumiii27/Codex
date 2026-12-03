@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { asc, eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getDb, schema as s } from '@/db';
+import { getDb, schema as s, type Db } from '@/db';
 import { MATRIX_ROLE, SIM_ROLES, type Lang, type Perm, type SimRole } from './i18n';
 import { translatorFor, type Translate } from '@/i18n';
 import { promoteDue } from './lifecycle';
@@ -77,14 +77,8 @@ async function signedInPerson(jar: Awaited<ReturnType<typeof cookies>>, byId: Ma
   return { user, role };
 }
 
-/** Everything a request needs to render: language, simulated user and role, reference data and permissions. */
-export const getCtx = cache(async (): Promise<Ctx> => {
-  const jar = await cookies();
-  const db = await getDb();
-  // Approved revisions whose effective date has come enter into force before anything is read, unless the scheduler of
-  // this process does it (lib/scheduler.ts, every 5 minutes by default): then requests no longer pay for it.
-  if (!schedulerPromotes()) await promoteDue(db);
-  const lang: Lang = jar.get(COOKIE_LANG)?.value === 'en' ? 'en' : 'fr';
+/** The reference data every context is built from, read once (a request, or a task building several contexts). */
+export async function loadCtxRefs(db: Db) {
   const [users, departments, sites, families, types, functions, allProjects, programs, capex, rows] = await Promise.all([
     db.select().from(s.users),
     // Code or key break a tie of ranks: the order must not follow a row's place in the table, which an update changes.
@@ -98,23 +92,14 @@ export const getCtx = cache(async (): Promise<Ctx> => {
     db.select().from(s.capex).orderBy(asc(s.capex.code)),
     db.select().from(s.rolePermissions),
   ]);
-  // A database left empty (a server without CODEX_SEED nor CODEX_SEED_DEMO: src/db/index.ts seedIfEmpty) has nobody to
-  // act as: /base-vide says how to fill it (the root layout renders that page instead of the shell, EmptyDatabase).
-  if (!users.some((u) => !u.isSystem)) redirect(EMPTY_DATABASE_PATH);
+  return { users, departments, sites, families, types, functions, allProjects, programs, capex, rows };
+}
+export type CtxRefs = Awaited<ReturnType<typeof loadCtxRefs>>;
+
+/** The context of `user` acting with `role`, in `lang`, over the reference data `refs` (getCtx; ctxFor). */
+async function assembleCtx(db: Db, refs: CtxRefs, user: User, role: SimRole, lang: Lang): Promise<Ctx> {
+  const { users, departments, sites, families, types, functions, allProjects, programs, capex, rows } = refs;
   const byId = new Map(users.map((u) => [u.id, u]));
-  let user: User;
-  let role: SimRole;
-  if (authMode() === 'clavis') {
-    // Sign-in through Clavis: the person of the session cookie, and the role IT set in Clavis, read in clavis.pub_acces on
-    // every request (a withdrawn access or a changed role applies at the next page). Anything missing: sign in again.
-    ({ user, role } = await signedInPerson(jar, byId));
-  } else {
-    // System actors (Codex, Keystone, Vigie) are never a simulated person: the audit trail keeps them for automatic actions.
-    const fromCookie = byId.get(jar.get(COOKIE_USER)?.value ?? '');
-    user = (fromCookie && !fromCookie.isSystem ? fromCookie : undefined) ?? byId.get(DEFAULT_USER) ?? users.find((u) => !u.isSystem)!;
-    const cookieRole = jar.get(COOKIE_ROLE)?.value as SimRole | undefined;
-    role = cookieRole && SIM_ROLES.includes(cookieRole) ? cookieRole : SIM_ROLES.includes(user.role as SimRole) ? (user.role as SimRole) : 'collaborateur';
-  }
   // A confidential Keystone project exists only for its team (D-33, lib/access.ts): left out of every list of projects.
   const openCodes = await openProjectCodes(db, user.id, allProjects.map((p) => p.code));
   const projects = allProjects.filter((p) => openCodes.has(p.code));
@@ -138,4 +123,43 @@ export const getCtx = cache(async (): Promise<Ctx> => {
     screens: { home: true, explorer: true, search: true, departments: true, workflow: role !== 'auditeur', retention: role !== 'collaborateur', admin: perms.has('admin') },
     userName: (id) => (id ? byId.get(id)?.name ?? id : '—'),
   };
+}
+
+/**
+ * The context of another person than the one of the request, outside any request (no cookie): what a task computes for
+ * each person, as the person would see it with `role` (the publication of the tasks, lib/published-tasks.ts). Never
+ * used to act.
+ */
+export async function ctxFor(db: Db, refs: CtxRefs, user: User, role: SimRole, lang: Lang = 'fr'): Promise<Ctx> {
+  return assembleCtx(db, refs, user, role, lang);
+}
+
+/** Everything a request needs to render: language, simulated user and role, reference data and permissions. */
+export const getCtx = cache(async (): Promise<Ctx> => {
+  const jar = await cookies();
+  const db = await getDb();
+  // Approved revisions whose effective date has come enter into force before anything is read, unless the scheduler of
+  // this process does it (lib/scheduler.ts, every 5 minutes by default): then requests no longer pay for it.
+  if (!schedulerPromotes()) await promoteDue(db);
+  const lang: Lang = jar.get(COOKIE_LANG)?.value === 'en' ? 'en' : 'fr';
+  const refs = await loadCtxRefs(db);
+  const { users } = refs;
+  // A database left empty (a server without CODEX_SEED nor CODEX_SEED_DEMO: src/db/index.ts seedIfEmpty) has nobody to
+  // act as: /base-vide says how to fill it (the root layout renders that page instead of the shell, EmptyDatabase).
+  if (!users.some((u) => !u.isSystem)) redirect(EMPTY_DATABASE_PATH);
+  const byId = new Map(users.map((u) => [u.id, u]));
+  let user: User;
+  let role: SimRole;
+  if (authMode() === 'clavis') {
+    // Sign-in through Clavis: the person of the session cookie, and the role IT set in Clavis, read in clavis.pub_acces on
+    // every request (a withdrawn access or a changed role applies at the next page). Anything missing: sign in again.
+    ({ user, role } = await signedInPerson(jar, byId));
+  } else {
+    // System actors (Codex, Keystone, Vigie) are never a simulated person: the audit trail keeps them for automatic actions.
+    const fromCookie = byId.get(jar.get(COOKIE_USER)?.value ?? '');
+    user = (fromCookie && !fromCookie.isSystem ? fromCookie : undefined) ?? byId.get(DEFAULT_USER) ?? users.find((u) => !u.isSystem)!;
+    const cookieRole = jar.get(COOKIE_ROLE)?.value as SimRole | undefined;
+    role = cookieRole && SIM_ROLES.includes(cookieRole) ? cookieRole : SIM_ROLES.includes(user.role as SimRole) ? (user.role as SimRole) : 'collaborateur';
+  }
+  return assembleCtx(db, refs, user, role, lang);
 });

@@ -3,7 +3,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { cookies } from 'next/headers';
-import { refresh } from 'next/cache';
+import { refresh as refreshPage } from 'next/cache';
 import { getDb, schema as s } from '@/db';
 import type { Attachment, AuditChange, AuditValue, Conf, Origin, SearchScope } from '@/db/schema';
 import { buildAccessIndex, canRead, followsCircuit, getAccessIndex, inDraftingCircle, isUsableTemplate, mayBackUp, mayCheckIntegrity, mayCleanStorage, mayDeleteSearch, mayEditLinks, mayLinkTemplate, mayManageRetention, mayReassignStep, mayRecall, mayRecordReview, maySaveSearch, maySetRetentionEvent, mayWorkOnDraft, readerMaySeeRevision, readersApply, mayTransferHoldings, seesSavedSearch } from './access';
@@ -21,6 +21,7 @@ import { holdActions, holdIssue, holdIssueText, HOLD_REASON_MAX, modificationInP
 import { changes, entryChanges, familyJournal, functionJournal, retentionValue, typeJournal } from './journal-values';
 import { isLinkRel, linkIssue, otherEnd, replacementIssue, storedLink } from './links';
 import { logger, traceAction } from './log';
+import { republishTasks } from './published-tasks';
 import { limitWrite } from './ratelimit';
 import { decisionWaitL, offeredTerms, orgUsage, registryUsage, sameFiles } from './queries';
 import { dateIssues, dateIssueText, effectIssue, issueFrom, latestEffect, type DateIssue } from './dates';
@@ -184,7 +185,7 @@ async function movedSince(tx: Tx, ctx: Ctx, id: string, may: (d: DocRow) => bool
 
 export async function setLang(lang: string) {
   (await cookies()).set(COOKIE_LANG, lang === 'en' ? 'en' : 'fr', { path: '/', maxAge: YEAR, sameSite: 'lax' });
-  refresh();
+  await refresh();
 }
 
 export async function simulateUser(userId: string, role: string): Promise<ActionResult> {
@@ -197,7 +198,7 @@ export async function simulateUser(userId: string, role: string): Promise<Action
   const jar = await cookies();
   jar.set(COOKIE_USER, u.id, { path: '/', maxAge: YEAR, sameSite: 'lax' });
   jar.set(COOKIE_ROLE, (SIM_ROLES as readonly string[]).includes(role) ? role : u.role, { path: '/', maxAge: YEAR, sameSite: 'lax' });
-  refresh();
+  await refresh();
   return { ok: true };
 }
 
@@ -365,6 +366,15 @@ function validateFields(ctx: Ctx, f: Fields, current?: Pick<DocRow, 'typeCode' |
   return dated ? dateFail(ctx, dated) : null;
 }
 
+/**
+ * After a write: the page again (next/cache refresh), and the tasks and approvals Codex publishes to the suite
+ * (lib/published-tasks.ts), once the transaction has committed.
+ */
+async function refresh(): Promise<void> {
+  await republishTasks();
+  refreshPage();
+}
+
 // ── Documents ────────────────────────────────────────────────────────────
 
 /** Runs a transaction that records a staged file; the file is removed when the transaction throws. */
@@ -481,7 +491,7 @@ async function createDocumentNow(fd: FormData): Promise<ActionResult> {
     return id;
   }));
   if (staged) await nameStoredFile(staged, id, 'A.1');
-  refresh();
+  await refresh();
   return { ok: true, href: docHref(id, f.attachment === 'project' ? 'project' : 'meta'), message: `${ctx.tr('Assigned ID')} : ${id}`, ...(warning ? { warning } : {}) };
 }
 
@@ -564,7 +574,7 @@ async function addWorkingVersionNow(fd: FormData): Promise<ActionResult> {
     return 'err' in res ? fail(ctx, res.err) : res.behind;
   }
   await nameStoredFile(staged, docId, res.label);
-  refresh();
+  await refresh();
   return { ok: true, href: docHref(docId, 'versions'), ...(warning ? { warning } : {}) };
 }
 
@@ -651,7 +661,7 @@ async function restoreWorkingVersionNow(docId: string, versionId: number, base: 
     return 'err' in res ? fail(ctx, res.err) : res.behind;
   }
   await nameStoredFile(staged, docId, res.label);
-  refresh();
+  await refresh();
   return { ok: true, href: docHref(docId, 'versions'), message: ctx.tr('Working version {label} created from {from}').replace('{label}', res.label).replace('{from}', from) };
 }
 
@@ -761,7 +771,7 @@ async function updateMetaNow(fd: FormData): Promise<ActionResult> {
   const newId = res.id;
   // Stored files follow the new ID (outside the transaction, as every store call).
   if (newId !== docId) await renameDocFiles(newId);
-  refresh();
+  await refresh();
   return { ok: true, message: newId !== docId ? `${ctx.tr('Reclassification')} : ${newId}` : ctx.tr('Changes saved'), href: newId !== docId ? docHref(newId, 'meta') : undefined };
 }
 
@@ -805,7 +815,7 @@ async function setReadersNow(docId: string, userIds: string[], version: number):
     return null;
   });
   if (res) return stale(ctx, res.stale);
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Changes saved') };
 }
 
@@ -855,7 +865,7 @@ async function setTemplateTypesNow(docId: string, typeCodes: string[], version: 
   });
   if (res && 'outdated' in res) return stale(ctx, res.outdated);
   if (res) return res;
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Changes saved') };
 }
 
@@ -905,7 +915,7 @@ async function recordReviewNow(docId: string, next: string | null, comment = '')
     const error = res.err === 'date_malformed' ? `${ctx.tr('Next review')} : ${ctx.tr(NEXT_REVIEW_ERROR_LABEL.date_malformed)}` : ctx.tr(res.err);
     return { ok: false, error, ...(res.field ? { field: res.field } : {}) };
   }
-  refresh();
+  await refresh();
   return { ok: true, message: `${ctx.tr('Review recorded: next review on')} ${fmtDate(res.date, ctx.lang)}` };
 }
 
@@ -1013,7 +1023,7 @@ async function requestValidationNow(docId: string, effectiveAt: string | null, b
   if ('behind' in res) return res.behind;
   if ('date' in res) return dateFail(ctx, res.date);
   if ('err' in res) return res.err === 'perm_publish' ? denied(ctx, 'publish') : fail(ctx, res.err, res.extra);
-  refresh();
+  await refresh();
   return { ok: true, href: `/validations?f=requested&r=${encodeURIComponent(res.id)}` };
 }
 
@@ -1103,7 +1113,7 @@ async function decideStepNow(workflowId: string, approve: boolean, expectedStep:
     return null;
   });
   if (err) return err === 'perm_approve' ? denied(ctx, 'approve') : err === 'perm_publish' ? denied(ctx, 'publish') : fail(ctx, err);
-  refresh();
+  await refresh();
   return { ok: true };
 }
 
@@ -1152,7 +1162,7 @@ async function recallValidationNow(workflowId: string, expectedStep: number, rea
     return null;
   });
   if (err) return fail(ctx, err);
-  refresh();
+  await refresh();
   return { ok: true };
 }
 
@@ -1188,7 +1198,7 @@ async function delegateStepNow(workflowId: string, toUserId: string, expectedSte
     return null;
   });
   if (err) return fail(ctx, err);
-  refresh();
+  await refresh();
   return { ok: true };
 }
 
@@ -1229,7 +1239,7 @@ async function reassignStepNow(workflowId: string, toUserId: string, expectedSte
     return null;
   });
   if (err) return fail(ctx, err);
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Step reassigned.') };
 }
 
@@ -1260,7 +1270,7 @@ async function addCommentNow(workflowId: string, text: string): Promise<ActionRe
     // revision decides who reads the entry (D-14).
     await audit(tx, ctx.user.id, 'comment', wf.w.docId, workflowId, wf.w.revisionId);
   });
-  refresh();
+  await refresh();
   return { ok: true };
 }
 
@@ -1321,7 +1331,7 @@ async function requestChangeNow(docId: string, kind: 'modification' | 'obsolesce
     throw err;
   });
   if ('err' in res) return res.field ? { ok: false, error: ctx.tr(res.err), field: res.field } : fail(ctx, res.err, res.extra);
-  refresh();
+  await refresh();
   return { ok: true, message: `${ctx.tr('Request sent to Vigie')} : ${res.id}` };
 }
 
@@ -1344,7 +1354,7 @@ async function simulateVigieDecisionNow(id: string, accepted: boolean, modifierI
   if (!(await vigieSimulated(db))) return fail(ctx, msg('Decision reserved to Vigie (simulation: records manager).'));
   const res = await db.transaction((tx) => applyChangeDecision(tx, id, { accepted, ecoRef: accepted ? id.replace(/^ECR/, 'ECO') : null, modifierId }, 'vigie'));
   if ('error' in res) return fail(ctx, CHANGE_DECISION_ERROR_LABEL[res.error], res.error === 'modifier_not_allowed' ? modifier?.name : undefined);
-  refresh();
+  await refresh();
   // Records managers belong to every drafting circle: the open revision may be named (D-14).
   return res.status === 'accepted' ? { ok: true, message: `${ctx.tr('Vigie decision accepted, pending application')} : ${decisionWaitL(ctx.tr, res)}.` } : { ok: true };
 }
@@ -1392,7 +1402,7 @@ async function graftChangeNow(requestId: string): Promise<ActionResult> {
     return { ref, letter: rev.letter };
   });
   if ('err' in res) return fail(ctx, res.err);
-  refresh();
+  await refresh();
   return { ok: true, message: `${ctx.tr('Change grafted onto the revision in progress')} : ${res.ref} → ${res.letter}` };
 }
 
@@ -1449,7 +1459,7 @@ async function takeModificationNow(docId: string): Promise<ActionResult> {
     return { letter: rev.letter };
   });
   if ('err' in res) return fail(ctx, res.err);
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('You hold the modification of revision {letter}.', { letter: res.letter }) };
 }
 
@@ -1481,7 +1491,7 @@ async function releaseModificationNow(docId: string, reason = ''): Promise<Actio
     return { letter: rev.letter, holder };
   });
   if ('err' in res) return fail(ctx, res.err);
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Modification of revision {letter} released.', { letter: res.letter }) };
 }
 
@@ -1519,7 +1529,7 @@ async function cancelModificationNow(docId: string, reason: string): Promise<Act
     return { letter: rev.letter };
   });
   if ('err' in res) return fail(ctx, res.err);
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Modification of revision {letter} abandoned.', { letter: res.letter }) };
 }
 
@@ -1563,7 +1573,7 @@ async function addDocLinkNow(docId: string, rel: string, otherId: string): Promi
     return { ok: true };
   });
   if ('err' in res) return { ok: false, error: ctx.tr(res.err), ...(res.field ? { field: res.field } : {}) };
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Link added') };
 }
 
@@ -1601,7 +1611,7 @@ async function removeDocLinkNow(docId: string, linkId: number): Promise<ActionRe
     return { ok: true };
   });
   if ('err' in res) return fail(ctx, res.err);
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Link removed') };
 }
 
@@ -1641,7 +1651,7 @@ async function archiveDocumentsNow(ids: string[]): Promise<ActionResult> {
     }
     return skipped;
   });
-  refresh();
+  await refresh();
   return { ok: true, message: skipped ? `${skipped} ${ctx.tr('document(s) not archived: legal hold or approval in progress.')}` : undefined };
 }
 
@@ -1663,7 +1673,7 @@ async function holdDocumentsNow(ids: string[]): Promise<ActionResult> {
       await audit(tx, ctx.user.id, 'hold', d.id, d.typeCode);
     }
   });
-  refresh();
+  await refresh();
   return { ok: true };
 }
 
@@ -1703,7 +1713,7 @@ async function releaseHoldNow(docId: string): Promise<ActionResult> {
     await audit(tx, ctx.user.id, 'release', docId, cur.typeCode);
     return applyPendingDecision(tx, docId);
   });
-  refresh();
+  await refresh();
   return pendingApplied(ctx, d, swap);
 }
 
@@ -1733,7 +1743,7 @@ async function restoreArchivedNow(docId: string): Promise<ActionResult> {
     await audit(tx, ctx.user.id, 'restore', docId, `${cur.revInForce ?? ''} → ${back}`.trim());
     return applyPendingDecision(tx, docId);
   });
-  refresh();
+  await refresh();
   return pendingApplied(ctx, d, swap);
 }
 
@@ -1783,7 +1793,7 @@ async function setRetentionEventNow(docId: string, date: string | null, version:
   });
   if (res && 'stale' in res) return stale(ctx, res.stale);
   if (res) return fail(ctx, res.err);
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Changes saved') };
 }
 
@@ -1837,7 +1847,7 @@ async function setRetentionClassNow(fd: FormData): Promise<ActionResult> {
   });
   if (res && 'stale' in res) return stale(ctx, res.stale);
   if (res) return fail(ctx, res.err);
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Changes saved') };
 }
 
@@ -1903,7 +1913,7 @@ async function saveSearchNow(label: string, search: SearchInput, scope: string, 
     label: name, q: criteria.q, facets: criteria.facets, period: criteria.period, orderBy: criteria.sort,
     ownerId: ctx.user.id, scope: scope as SearchScope, department: dept, sort: Number(last) + 1,
   });
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Search saved') };
 }
 
@@ -1922,7 +1932,7 @@ async function deleteSavedSearchNow(id: number): Promise<ActionResult> {
   if (!row || !seesSavedSearch(ctx, row)) return fail(ctx, msg('Saved search not found.'));
   if (!mayDeleteSearch(ctx, row)) return fail(ctx, msg('Permission required'));
   await db.delete(s.savedSearches).where(eq(s.savedSearches.id, id));
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Search deleted') };
 }
 
@@ -1951,7 +1961,7 @@ async function purgeOrphanFilesNow(keys: string[]): Promise<ActionResult> {
   const res = await purgeOrphans(ctx.user.id, { keys });
   if (res === 'busy') return fail(ctx, msg('A storage clean-up is already running.'));
   const { tr, lang } = ctx;
-  refresh();
+  await refresh();
   return {
     ok: true,
     message: [
@@ -1981,7 +1991,7 @@ async function renameProvisionalFilesNow(keys: string[]): Promise<ActionResult> 
   const res = await renameProvisional(ctx.user.id, { keys });
   if (res === 'busy') return fail(ctx, msg('A storage clean-up is already running.'));
   const { tr } = ctx;
-  refresh();
+  await refresh();
   return {
     ok: true,
     message: [
@@ -2023,7 +2033,7 @@ async function backUpDataNow(): Promise<ActionResult> {
   if ('kind' in res) {
     // A server's database: the files backup (lib/files-backup-core.mjs).
     const s = res.state.files;
-    refresh();
+    await refresh();
     return {
       ok: true,
       message: [
@@ -2036,7 +2046,7 @@ async function backUpDataNow(): Promise<ActionResult> {
     };
   }
   const f = res.manifest.files;
-  refresh();
+  await refresh();
   return {
     ok: true,
     message: [
@@ -2072,7 +2082,7 @@ async function restoreBackedUpFilesNow(): Promise<ActionResult> {
   if (res === 'busy') return fail(ctx, msg('A backup or a restore is already running.'));
   if (res === 'archive') return fail(ctx, msg('With the embedded database, a backup is restored whole, server stopped (npm run restore).'));
   const { tr, lang } = ctx;
-  refresh();
+  await refresh();
   const warning = [
     res.notInBackup.length ? tr('Missing from the backup too: {n}.').replace('{n}', String(res.notInBackup.length)) : '',
     res.altered.length ? tr('Altered copies, not put back: {n}.').replace('{n}', String(res.altered.length)) : '',
@@ -2103,12 +2113,12 @@ async function checkFileIntegrityNow(): Promise<ActionResult> {
     res = await checkFilesNow(ctx.user.id);
   } catch (err) {
     log.error('integrity check failed', { err });
-    refresh();
+    await refresh();
     return fail(ctx, msg('The integrity check failed: see the server log.'));
   }
   if (res === 'busy') return fail(ctx, msg('An integrity check is already running.'));
   const { tr, lang } = ctx;
-  refresh();
+  await refresh();
   const parts = [
     tr('Files checked: {n} ({size})').replace('{n}', String(res.checked)).replace('{size}', fmtSize(res.bytes, lang)),
     res.alteredCount ? tr('altered: {n}').replace('{n}', String(res.alteredCount)) : '',
@@ -2144,7 +2154,7 @@ async function togglePermissionNow(role: string, perm: string): Promise<ActionRe
     await tx.update(s.rolePermissions).set({ granted: !before }).where(and(eq(s.rolePermissions.role, role), eq(s.rolePermissions.perm, perm)));
     await audit(tx, ctx.user.id, 'perm', { kind: 'permission', id: `${role}:${perm}` }, '', null, { changes: [{ field: 'granted', before, after: !before }] });
   });
-  refresh();
+  await refresh();
   return { ok: true };
 }
 
@@ -2200,7 +2210,7 @@ async function addOrgValueNow(kind: 'department' | 'site', code: string, labelFr
       await audit(tx, ctx.user.id, 'org_add', { kind: 'site', id: key }, '', null, { changes: entryChanges(null, orgJournal(kind, key, { labelFr: fr, labelEn: en, active: true })) });
     });
   }
-  refresh();
+  await refresh();
   return { ok: true };
 }
 
@@ -2238,7 +2248,7 @@ async function updateOrgValueNow(kind: OrgKind, fd: FormData): Promise<ActionRes
     if (changed.length) await audit(tx, ctx.user.id, 'org_edit', { kind, id }, '', null, { changes: changed });
     return { ok: true, message: ctx.tr('Changes saved') };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2269,7 +2279,7 @@ async function deleteOrgValueNow(kind: OrgKind, id: string): Promise<ActionResul
     await audit(tx, ctx.user.id, 'org_remove', { kind, id }, '', null, { changes: entryChanges(orgJournal(kind, id, cur), null) });
     return { ok: true, message: ctx.tr('Deleted.') };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2301,7 +2311,7 @@ async function setDepartmentFeaturedNow(code: string, featured: string[] | null)
     // Saving without a change leaves no entry.
     if (changed.length) await audit(tx, ctx.user.id, 'dept_featured', { kind: 'department', id: code }, '', null, { changes: changed });
   });
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Changes saved') };
 }
 
@@ -2342,7 +2352,7 @@ async function addFunctionHolderNow(functionKey: string, scopeValue: string | nu
     await audit(tx, ctx.user.id, 'holder_add', { kind: 'function', id: functionKey }, '', null, { changes: [{ field: 'holder', scope, before: null, after: u.id }] });
     return { ok: true };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2360,7 +2370,7 @@ async function removeFunctionHolderNow(id: number): Promise<ActionResult> {
     const [h] = await tx.delete(s.functionHolders).where(eq(s.functionHolders.id, id)).returning();
     if (h) await audit(tx, ctx.user.id, 'holder_remove', { kind: 'function', id: h.functionKey }, '', null, { changes: [{ field: 'holder', scope: h.scopeValue, before: h.userId, after: null }] });
   });
-  refresh();
+  await refresh();
   return { ok: true };
 }
 
@@ -2390,7 +2400,7 @@ async function transferHoldingsNow(fromId: string, toId: string, digest: string)
   if ('empty' in res) return fail(ctx, msg('Nothing can be transferred to this replacement.'));
   const done = res.done.items.filter((i) => i.ok).length;
   const skipped = res.done.items.filter((i) => i.ok === false).length;
-  refresh();
+  await refresh();
   return {
     ok: true,
     message: [ctx.tr('{n} item(s) transferred to {to}').replace('{n}', String(done)).replace('{to}', to.name), skipped ? ctx.tr('{n} not transferable, left as they were').replace('{n}', String(skipped)) : ''].filter(Boolean).join(' · '),
@@ -2450,7 +2460,7 @@ async function addVocabTermNow(kind: string, name: string): Promise<ActionResult
     await addTerms(tx, kind, [cleanTerm(name)], ctx.user.id);
     return { ok: true, message: ctx.tr('Term added.') };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2485,7 +2495,7 @@ async function renameVocabTermNow(kind: string, id: number, name: string): Promi
     const applied = await applyTerm(tx, ctx, kind, new Set(termKeys(cur)), next);
     return { ok: true, message: `${ctx.tr('Changes saved')} · ${appliedText(ctx, applied)}` };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2518,7 +2528,7 @@ async function mergeVocabTermsNow(kind: string, fromId: number, intoId: number):
     const applied = await applyTerm(tx, ctx, kind, new Set(termKeys(dup)), into.name);
     return { ok: true, message: `${ctx.tr('“{from}” merged into “{into}”').replace('{from}', dup.name).replace('{into}', into.name)} · ${appliedText(ctx, applied)}` };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2553,7 +2563,7 @@ async function adoptSubtypeNow(typeCode: string, value: string): Promise<ActionR
     await audit(tx, ctx.user.id, 'type', { kind: 'type', id: typeCode }, '', null, { changes: entryChanges(typeJournal(cur), typeJournal(next)) });
     return { ok: true, message: ctx.tr('Sub-type “{value}” added to type {type}.').replace('{value}', label).replace('{type}', typeCode) };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2627,7 +2637,7 @@ async function createTypeNow(fd: FormData): Promise<ActionResult> {
     await tx.insert(s.docTypes).values({ ...next, source: 'codex', sort: await nextSort(tx, s.docTypes.sort) });
     await audit(tx, ctx.user.id, 'type_add', { kind: 'type', id: next.code }, '', null, { changes: entryChanges(null, typeJournal(next)) });
   });
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Added.') };
 }
 
@@ -2680,7 +2690,7 @@ async function updateTypeNow(fd: FormData): Promise<ActionResult> {
     const applied = await applyTypeRetention(tx, ctx, next);
     return { ok: true, message: `${ctx.tr('Changes saved')} · ${retentionAppliedText(ctx, applied)}` };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2736,7 +2746,7 @@ async function deleteTypeNow(code: string): Promise<ActionResult> {
     await audit(tx, ctx.user.id, 'type_remove', { kind: 'type', id: cur.code }, '', null, { changes: entryChanges(typeJournal(cur), null) });
     return { ok: true, message: ctx.tr('Deleted.') };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2759,7 +2769,7 @@ async function createFamilyNow(fd: FormData): Promise<ActionResult> {
     await tx.insert(s.families).values({ ...p.value, sort: await nextSort(tx, s.families.sort) });
     await audit(tx, ctx.user.id, 'family_add', { kind: 'family', id: p.value.key }, '', null, { changes: entryChanges(null, familyJournal(p.value)) });
   });
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Added.') };
 }
 
@@ -2789,7 +2799,7 @@ async function updateFamilyNow(fd: FormData): Promise<ActionResult> {
     if (changed.length) await audit(tx, ctx.user.id, 'family', { kind: 'family', id: next.key }, '', null, { changes: changed });
     return { ok: true, message: ctx.tr('Changes saved') };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2812,7 +2822,7 @@ async function deleteFamilyNow(key: string): Promise<ActionResult> {
     await audit(tx, ctx.user.id, 'family_remove', { kind: 'family', id: cur.key }, '', null, { changes: entryChanges(familyJournal(cur), null) });
     return { ok: true, message: ctx.tr('Deleted.') };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2837,7 +2847,7 @@ async function createFunctionNow(fd: FormData): Promise<ActionResult> {
     await tx.insert(s.functions).values({ ...p.value, sort: await nextSort(tx, s.functions.sort) });
     await audit(tx, ctx.user.id, 'function_add', { kind: 'function', id: p.value.key }, '', null, { changes: entryChanges(null, functionJournal(p.value)) });
   });
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Added.') };
 }
 
@@ -2878,7 +2888,7 @@ async function updateFunctionNow(fd: FormData): Promise<ActionResult> {
     if (changed.length) await audit(tx, ctx.user.id, 'function', { kind: 'function', id: next.key }, '', null, { changes: changed });
     return { ok: true, message: ctx.tr('Changes saved') };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2901,7 +2911,7 @@ async function deleteFunctionNow(key: string): Promise<ActionResult> {
     await audit(tx, ctx.user.id, 'function_remove', { kind: 'function', id: cur.key }, '', null, { changes: entryChanges(functionJournal(cur), null) });
     return { ok: true, message: ctx.tr('Deleted.') };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2934,7 +2944,7 @@ async function createProgramNow(fd: FormData): Promise<ActionResult> {
     await tx.insert(s.researchPrograms).values(next);
     await audit(tx, ctx.user.id, 'program_add', { kind: 'program', id: next.code }, '', null, { changes: entryChanges(null, programJournal(next)) });
   });
-  refresh();
+  await refresh();
   return { ok: true, message: ctx.tr('Added.') };
 }
 
@@ -2968,7 +2978,7 @@ async function updateProgramNow(fd: FormData): Promise<ActionResult> {
     if (changed.length) await audit(tx, ctx.user.id, 'program', { kind: 'program', id: next.code }, '', null, { changes: changed });
     return { ok: true, message: ctx.tr('Changes saved') };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }
 
@@ -2991,6 +3001,6 @@ async function deleteProgramNow(code: string): Promise<ActionResult> {
     await audit(tx, ctx.user.id, 'program_remove', { kind: 'program', id: cur.code }, '', null, { changes: entryChanges(programJournal(cur), null) });
     return { ok: true, message: ctx.tr('Deleted.') };
   });
-  if (res.ok) refresh();
+  if (res.ok) await refresh();
   return res;
 }

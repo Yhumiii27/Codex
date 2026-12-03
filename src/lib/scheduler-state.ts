@@ -27,7 +27,7 @@ export function schedulerPromotes(): boolean {
 
 // ── Settings ────────────────────────────────────────────────────────────
 
-export type TaskName = 'promote' | 'capex' | 'keystone' | 'orphans' | 'renames' | 'integrity' | 'backup' | 'export';
+export type TaskName = 'promote' | 'capex' | 'keystone' | 'tasks' | 'orphans' | 'renames' | 'integrity' | 'backup' | 'export';
 
 /**
  * Each task's variable and its interval when the variable is unset. Only the deferred entry into force is on by
@@ -40,6 +40,9 @@ export const SCHEDULE: Record<TaskName, { env: string; def: string }> = {
   // Confidentiality and teams of the Keystone projects (src/server/integrations/keystone/confidentiality.ts, D-33):
   // skipped while keystone.pub_projets cannot be read.
   keystone: { env: 'CODEX_SCHEDULE_KEYSTONE', def: '15m' },
+  // Tasks and approvals published to the suite (lib/published-tasks.ts, contract taches-v1 of Norma): due dates that
+  // come, and what the integrations change; skipped while clavis.pub_acces cannot be read (CODEX_AUTH=clavis).
+  tasks: { env: 'CODEX_SCHEDULE_TASKS', def: '15m' },
   orphans: { env: 'CODEX_SCHEDULE_ORPHANS', def: 'off' },
   renames: { env: 'CODEX_SCHEDULE_RENAMES', def: 'off' },
   integrity: { env: 'CODEX_SCHEDULE_INTEGRITY', def: 'off' },
