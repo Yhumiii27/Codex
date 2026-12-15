@@ -15,6 +15,8 @@ import { decideStep } from '@/lib/actions';
 import { getCtx } from '@/lib/context';
 import { LOCK_LABEL } from '@/i18n/labels';
 import { getDoc, listChangeRequests, listRevisions, validationsPage, WORKFLOW_FILTERS, type WorkflowFilter } from '@/lib/queries';
+import { SuiteApprovalsView } from '@/components/tasks/SuiteTasks';
+import { personTasks } from '@/lib/suite-tasks';
 import { CommentBox } from './CommentBox';
 import { MyChangeRequests } from './MyChangeRequests';
 import { vigieLinkConfigured, vigieUrl } from '@/server/integrations/vigie';
@@ -29,6 +31,11 @@ const FILTER_LABEL: Record<Filter, string> = { mine: msg('For me'), requested: m
 
 /** `f` of the view « Mes demandes Vigie » (`c`: the request shown), beside the workflow filters. */
 const VIGIE = 'vigie';
+/**
+ * `f` of « Mes approbations » (Norma 2.4, norma/charte/COQUE.md § 2 bis.5): the decisions expected from the person in the
+ * whole suite, Codex's approval steps and those of the other tools (matrix.pub_taches). The landing view of the screen.
+ */
+const SUITE = 'suite';
 
 export function generateMetadata() {
   return screenTitle(msg('Approvals'));
@@ -38,6 +45,38 @@ export default async function WorkflowPage({ searchParams }: PageProps<'/validat
   const sp = (await searchParams) as Record<string, string | undefined>;
   const ctx = await getCtx();
   const { tr } = ctx;
+  // « Mes approbations », the entry of the common block: without a view, a workflow or a request asked for; open to every
+  // role (someone who approves nothing sees an empty list).
+  const suiteView = sp.f === SUITE || (!sp.f && !sp.r && !sp.c);
+  if (suiteView || !ctx.screens.workflow) {
+    if (!suiteView) return <Forbidden text={tr('The simulated role cannot access this screen.')} back={tr('Back to home')} />;
+    const tasks = await personTasks(ctx);
+    return (
+      <>
+        <PageHeader
+          title={tr('My approvals')}
+          toolbar={ctx.screens.workflow ? (
+            <FilterBar>
+              <Segmented
+                className="codex-seg"
+                wrap
+                value={SUITE}
+                options={[
+                  { value: SUITE, label: tr('My approvals'), href: `/validations` },
+                  { value: 'circuits', label: tr('Workflows'), href: '/validations?f=mine' },
+                  { value: VIGIE, label: tr('My Vigie requests'), href: `/validations?f=${VIGIE}` },
+                ]}
+              />
+            </FilterBar>
+          ) : undefined}
+        />
+        <div className="screen" data-screen-label="Mes approbations" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {tasks.simulated && <p className="text-muted" style={{ margin: 0, fontSize: 12.5 }}>{tr('Tasks of the other tools simulated (demonstration data set)')}</p>}
+          <SuiteApprovalsView items={tasks.rows} today={tasks.today} unavailable={tasks.unavailable} />
+        </div>
+      </>
+    );
+  }
   if (!ctx.screens.workflow) return <Forbidden text={tr('The simulated role cannot access this screen.')} back={tr('Back to home')} />;
   // Records managers follow every workflow; others the ones they request or take part in (filtered, counted and paged by
   // the database: lib/queries.ts validationsPage). Beside them, the change and withdrawal requests the user sent to
@@ -67,6 +106,7 @@ export default async function WorkflowPage({ searchParams }: PageProps<'/validat
             wrap
             value={view}
             options={[
+              { value: SUITE, label: tr('My approvals'), href: '/validations' },
               { value: 'circuits', label: tr('Workflows'), count: wf.total, href: href(landing) },
               { value: VIGIE, label: tr('My Vigie requests'), count: sent.length, href: vigieHref() },
             ]}

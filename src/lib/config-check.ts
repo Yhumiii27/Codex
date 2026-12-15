@@ -10,6 +10,7 @@ import { converterOf, previewMaxInvalid, previewTimeoutInvalid } from './preview
 import { parseRule, RATE_LIMITS } from './ratelimit';
 import { parseInterval, SCHEDULE, TASK_NAMES } from './scheduler-state';
 import { seedModeOf } from './seed-mode';
+import { SUITE_TASKS_MODES } from './suite-tasks-rules';
 import { appVersion } from './version';
 
 // Configuration checked when the server starts (point 37 of docs/reste-a-faire.md), from src/instrumentation.ts: the
@@ -91,6 +92,14 @@ export function checkConfig(env: Env, { production }: { production: boolean }): 
   if (auth === 'clavis') {
     for (const [k, m] of Object.entries(clavisConfigProblems(env))) add('error', 'auth_incomplete', `CODEX_AUTH=clavis but ${k} ${m}: nobody could sign in`);
     add('info', 'auth_clavis', 'CODEX_AUTH=clavis: people sign in through Clavis; their role is read in clavis.pub_acces on every request');
+  }
+
+  // ── Tasks of the whole suite (lib/suite-tasks-rules.ts): « Mes tâches », « Mes approbations », their badges ──
+  const suite = env.CODEX_SUITE_TASKS?.trim().toLowerCase();
+  if (suite && !(SUITE_TASKS_MODES as readonly string[]).includes(suite)) {
+    add('error', 'suite_tasks_unknown', `CODEX_SUITE_TASKS="${suite.slice(0, 20)}" is none of ${SUITE_TASKS_MODES.join(', ')}: the other tools' tasks would not be shown`);
+  } else if (suite === 'simulation' && auth === 'clavis') {
+    add('warn', 'suite_tasks_simulated', 'CODEX_SUITE_TASKS=simulation while people sign in through Clavis: everyone sees fictitious tasks of the other tools');
   }
 
   // ── Integration credentials (lib/server-auth.ts): tokens and signing secrets, each with its _NEXT for a rotation ──

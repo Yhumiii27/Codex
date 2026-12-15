@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { NavEntry, NavList, PageSearch, Sidebar as Side, type PageHit } from '@norma/charte/ds/Sidebar';
+import { BASE_ICONS, BaseNav } from '@norma/charte/ds/BaseNav';
+import { baseNav } from '@norma/charte/ds/base-nav';
 import { useCoque } from '@norma/charte/ds/AppShell';
 import { ToolLogo } from '@norma/charte/ds/ToolLogo';
 import { ICONS, Icon, type IconName } from '@/components/ui/Icon';
@@ -12,13 +14,18 @@ import { useApp } from './AppProvider';
 import type { Screen } from '@/lib/context';
 import styles from './Sidebar.module.css';
 
-/** Screens of the sidebar; `label` is the English source string (src/i18n). */
+/**
+ * The common block of the suite (Norma 2.4, norma/charte/COQUE.md § 2 bis), first under the page search: Home, My tasks,
+ * My approvals, then Codex's two business entries, Documents (the browser, Codex's register) and My documents (those the
+ * person owns). Codex keeps its routes: Validations holds « Mes approbations » (its view « Toute la suite »), the browser
+ * the register. Labels: English sources of norma/charte/ds/base-nav.ts, their French from TACHES_FR (src/i18n/fr.ts).
+ */
+export const BASE_PATHS = { tasks: '/mes-taches', approvals: '/validations', documents: '/explorateur', mydocuments: '/mes-documents' } as const;
+
+/** The other screens of the sidebar, after the common block; `label` is the English source string (src/i18n). */
 const ITEMS: { key: Screen; href: string; icon: IconName; label: string }[] = [
-  { key: 'home', href: '/', icon: 'home', label: msg('Home') },
-  { key: 'explorer', href: '/explorateur', icon: 'folder', label: msg('Browse') },
   { key: 'search', href: '/recherche', icon: 'search', label: msg('Search') },
   { key: 'departments', href: '/departements', icon: 'building', label: msg('Departments') },
-  { key: 'workflow', href: '/validations', icon: 'check', label: msg('Approvals') },
   { key: 'retention', href: '/archivage', icon: 'archive', label: msg('Archiving & retention') },
   { key: 'admin', href: '/administration', icon: 'shield', label: msg('Administration') },
 ];
@@ -32,7 +39,9 @@ const ADMIN_TABS = [
 export function activeScreen(pathname: string): Screen | 'document' | 'help' {
   if (pathname.startsWith('/documents/')) return 'document';
   if (pathname === '/aide' || pathname.startsWith('/aide/')) return 'help';
-  return ITEMS.find((i) => i.href !== '/' && pathname.startsWith(i.href))?.key ?? 'home';
+  if (pathname.startsWith('/explorateur')) return 'explorer';
+  if (pathname.startsWith('/validations')) return 'workflow';
+  return ITEMS.find((i) => pathname.startsWith(i.href))?.key ?? 'home';
 }
 
 /**
@@ -40,8 +49,10 @@ export function activeScreen(pathname: string): Screen | 'document' | 'help' {
  * may open, then at the bottom the linked app, the help and the design notes above the person (simulated, or signed in
  * through Clavis). Neither the language nor the display here: they are in each page header.
  */
-export function Sidebar({ screens, user, roleTitle, keystoneUrl, signOut = false }: {
+export function Sidebar({ screens, user, roleTitle, keystoneUrl, signOut = false, others = { tasks: 0, approvals: 0 } }: {
   screens: Record<Screen, boolean>;
+  /** Open tasks and approvals of the person in the other tools of the suite (lib/suite-tasks.ts otherToolsCounts). */
+  others?: { tasks: number; approvals: number };
   user: { name: string; initials: string };
   roleTitle: string;
   keystoneUrl: string;
@@ -53,7 +64,9 @@ export function Sidebar({ screens, user, roleTitle, keystoneUrl, signOut = false
 
   // Every page the person may open: the screens, Help, the tabs of Administration and the department pages.
   const pages = useMemo<PageHit[]>(() => {
-    const out: PageHit[] = ITEMS.filter((it) => screens[it.key]).map((it) => ({ href: it.href, icon: ICONS[it.icon], label: tr(it.label) }));
+    const base = baseNav('codex', { paths: BASE_PATHS, hidden: screens.explorer ? [] : ['documents'] });
+    const out: PageHit[] = base.map((it) => ({ href: it.href, icon: BASE_ICONS[it.icon], label: tr(it.label) }));
+    out.push(...ITEMS.filter((it) => screens[it.key]).map((it) => ({ href: it.href, icon: ICONS[it.icon], label: tr(it.label) })));
     out.push({ href: '/aide', icon: ICONS.help, label: tr('Help') });
     if (screens.admin) {
       for (const [tab, key] of ADMIN_TABS) {
@@ -67,9 +80,12 @@ export function Sidebar({ screens, user, roleTitle, keystoneUrl, signOut = false
     }
     return out;
   }, [screens, tr, data.departments]);
-  // Items of « À traiter » (AppProvider), listed whole on Accueil: the badge sits on its entry.
-  const badge = todo.length;
-  const sc = activeScreen(usePathname());
+  // Badges of the common block: Codex's own open items as the bell holds them (« À traiter », AppProvider: an approval
+  // step is an approval, anything else a task), plus those of the other tools of the suite.
+  const steps = todo.filter((a) => a.kind === 'step').length;
+  const counts = { tasks: others.tasks + todo.length - steps, approvals: others.approvals + steps };
+  const pathname = usePathname();
+  const sc = activeScreen(pathname);
 
   const person = (
     <>
@@ -115,16 +131,18 @@ export function Sidebar({ screens, user, roleTitle, keystoneUrl, signOut = false
       }
     >
       <PageSearch pages={pages}>
+        <BaseNav
+          tool="codex"
+          paths={BASE_PATHS}
+          counts={counts}
+          hidden={screens.explorer ? [] : ['documents']}
+          // A document's record belongs to the register (Documents).
+          active={sc === 'document' ? 'documents' : undefined}
+          pathname={pathname}
+        />
         <NavList>
           {ITEMS.filter((it) => screens[it.key]).map((it) => (
-            <NavEntry
-              key={it.key}
-              href={it.href}
-              icon={ICONS[it.icon]}
-              label={tr(it.label)}
-              active={sc === it.key || (sc === 'document' && it.key === 'explorer')}
-              badge={it.key === 'home' && badge > 0 ? badge : undefined}
-            />
+            <NavEntry key={it.key} href={it.href} icon={ICONS[it.icon]} label={tr(it.label)} active={sc === it.key} />
           ))}
         </NavList>
       </PageSearch>

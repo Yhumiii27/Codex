@@ -17,6 +17,7 @@ import { keystoneUrl } from '@/server/integrations/keystone';
 import { authMode } from '@/server/integrations/clavis/rules';
 import { themeFromCookies } from '@/lib/theme';
 import { translate } from '@/i18n';
+import { otherToolsCounts } from '@/lib/suite-tasks';
 import { getMatrix, listTemplates, myTodo, recentActivity, typeView, vocabSuggestions } from '@/lib/queries';
 import { CONF_LABEL, ROLE_LABEL, labelOf } from '@/i18n/labels';
 
@@ -45,7 +46,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
   // the same items as the home's « À traiter », each linking to where to act (myTodo, AppProvider).
   // Only what the shell shows is read (lib/queries.ts): the documents and workflows « À traiter » may come from, the
   // templates, the five latest entries of the 60 latest about documents the user may see (each under its current ID).
-  const [todo, templates, recent, matrix, vocab] = await Promise.all([myTodo(ctx), listTemplates(ctx), recentActivity(ctx, 5, 60), getMatrix(), vocabSuggestions(ctx)]);
+  const [todo, templates, recent, matrix, vocab, others] = await Promise.all([myTodo(ctx), listTemplates(ctx), recentActivity(ctx, 5, 60), getMatrix(), vocabSuggestions(ctx), otherToolsCounts(ctx)]);
   const data: DialogData = {
     templates: templates.map((x) => ({ id: x.id, label: x.label, rev: x.rev, owner: x.owner, types: x.types, uses: x.uses })),
     types: ctx.types.map((x) => {
@@ -81,7 +82,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
           recent={recent.map((a) => ({ id: a.id, when: a.when, user: a.user, actionLabel: a.actionLabel, ref: a.currentId ?? a.ref, href: a.href }))}
         >
           {/* The common shell (Norma 2.0): skip link first, sidebar, then <main id="main-content"> holding the screen. */}
-          <Shell sidebar={{ screens: ctx.screens, user: { name: ctx.user.name, initials: ctx.user.initials }, roleTitle: labelOf(ctx.tr, ROLE_LABEL, ctx.role), keystoneUrl: keystoneUrl(), signOut: authMode() === 'clavis' }}>
+          <Shell sidebar={{ screens: ctx.screens, user: { name: ctx.user.name, initials: ctx.user.initials }, roleTitle: labelOf(ctx.tr, ROLE_LABEL, ctx.role), keystoneUrl: keystoneUrl(), signOut: authMode() === 'clavis', others }}>
             {children}
           </Shell>
         </AppProvider>

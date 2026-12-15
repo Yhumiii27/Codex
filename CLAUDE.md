@@ -254,6 +254,17 @@ Détail et inventaire : `docs/postgres.md`, « Échanges avec les autres outils 
   requête de référence `codex.pub_taches` dans `src/server/publications/definitions.ts` (vue appliquée par Matrix,
   brouillon `docs/demandes/matrix-pub-taches.md`) ; document confidentiel ou d'un dossier du personnel : `sensible`, titré
   par son seul identifiant.
+- **Tronc commun des menus, Mes tâches, Mes approbations** (Norma 2.4, `norma/charte/COQUE.md` § 2 bis, CX-N09) : bloc
+  `BaseNav` sous la recherche ⌘K (`src/components/shell/Sidebar.tsx`, `BASE_PATHS` : Accueil `/`, Mes tâches `/mes-taches`,
+  Mes approbations `/validations` — vue « Toute la suite », vue d'arrivée de l'écran —, Documents `/explorateur`, Mes
+  documents `/mes-documents` → recherche, facette Propriétaire) ; pastilles = « À traiter » (bell) + autres outils
+  (`otherToolsCounts`). Lignes : `src/lib/suite-tasks.ts` (`personTasks` : « À traiter » vivant et `published_tasks`
+  clos, toujours montrés, à la place des lignes de Codex relues dans Matrix) et `src/server/integrations/matrix/tasks.ts`
+  (`matrix.pub_taches` filtrée sur `users.clavis_person_id`, aussi `pour_le_compte_de`, bandeau d'après
+  `matrix.pub_taches_sources` ; vue illisible = bandeau « Matrix : source indisponible ») ; `CODEX_SUITE_TASKS` off |
+  simulation | views (défaut : simulation avec `CODEX_AUTH=demo`, off avec Clavis). Phase 1 : rien ne se décide dans ces
+  listes, chaque ligne s'ouvre là où elle se traite. Français de `TACHES_FR` repris tel quel (`NORMA_TASKS_FR` de
+  `src/i18n/fr.ts`) : « À traiter » de Codex s'écrit `'To do#todo'`.
 
 ## Conventions
 

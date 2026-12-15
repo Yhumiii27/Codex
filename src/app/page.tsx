@@ -19,6 +19,9 @@ function Kpi({ href, ok, children }: { href: string; ok: boolean; children: Reac
   return ok ? <Link href={href} className={cls}>{children}</Link> : <div className={cls}>{children}</div>;
 }
 
+/** Items of « À traiter » shown on the home; the whole list is « Mes tâches ». */
+const HOME_TODO = 3;
+
 export function generateMetadata() {
   return screenTitle(msg('Home'));
 }
@@ -58,7 +61,7 @@ export default async function HomePage() {
       />
       <div className={`screen ${styles.page}`} data-screen-label="Accueil">
         <KpiGrid min={170}>
-          <Kpi href="/validations" ok={ctx.screens.workflow}><div className="coque-kpi-label">{tr('To approve')}</div><div className="coque-kpi-value">{toApprove}</div><div className="coque-kpi-sub">{tr('workflows waiting for your decision')}</div></Kpi>
+          <Kpi href="/validations?f=mine" ok={ctx.screens.workflow}><div className="coque-kpi-label">{tr('To approve')}</div><div className="coque-kpi-value">{toApprove}</div><div className="coque-kpi-sub">{tr('workflows waiting for your decision')}</div></Kpi>
           <Kpi href="/archivage" ok={ctx.screens.retention}><div className="coque-kpi-label">{tr('Due within 90 days')}</div><div className="coque-kpi-value">{due.length}</div><div className="coque-kpi-sub">{tr('retention, expiry or review falling due')}</div></Kpi>
           <Kpi href="/explorateur?status=in_force" ok={ctx.screens.explorer}><div className="coque-kpi-label">{tr('In force this week')}</div><div className="coque-kpi-value">{inForceWeek}</div><div className="coque-kpi-sub">{tr('new revisions entered into force')}</div></Kpi>
         </KpiGrid>
@@ -66,10 +69,11 @@ export default async function HomePage() {
         <div className={styles.cols}>
           <div className={styles.col}>
             <section>
-              {/* The list is whole: no « Tout voir » towards Validations, which only holds the approval steps. */}
-              <div className="sec-head"><h2 className="sec-title">{tr('To do')}</h2></div>
+              {/* « À traiter » (Norma 2.4, COQUE.md § 2 bis.2): the first three items, the rest in « Mes tâches », which also
+                  holds those of the other tools of the suite. */}
+              <div className="sec-head"><h2 className="sec-title">{tr('To do#todo')}</h2><Link href="/mes-taches" className="sec-link">{tr('See all')}</Link></div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {actions.map((a) => (
+                {actions.slice(0, HOME_TODO).map((a) => (
                   <div key={a.key} className={`card ${styles.todo}`}>
                     <Icon name={TODO_ICON[a.kind]} size={18} style={{ flex: 'none', color: 'var(--color-accent)' }} />
                     <div style={{ flex: 1, minWidth: 0 }}>

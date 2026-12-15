@@ -259,7 +259,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<'
   const revItems: RevItem[] = revs.filter((r) => readerMaySeeRevision(circle, r.status)).map((r) => {
     const dates = [
       r.effectiveAt && `${tr('Effective date')} : ${r.effectiveF}`,
-      r.status === 'approved' && r.approvedAt && `${tr('Approved')} : ${r.approvedF}`,
+      r.status === 'approved' && r.approvedAt && `${tr('Approved#m')} : ${r.approvedF}`,
       r.inForceAt && `${tr('In force')} : ${r.inForceF}`,
       r.supersededAt && `${tr('Superseded')} : ${r.supersededF}`,
     ].filter((x): x is string => !!x);

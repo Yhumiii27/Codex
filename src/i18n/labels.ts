@@ -38,7 +38,7 @@ export const STATUS_LABEL: Readonly<Record<string, string>> = {
   draft: msg('Draft'),
   archived: msg('Archived'),
   in_review: msg('In review'),
-  approved: msg('Approved'),
+  approved: msg('Approved#m'),
   in_force: msg('In force'),
   superseded: msg('Superseded'),
   obsolete: msg('Obsolete'),
@@ -348,7 +348,7 @@ export const DUE_KIND_LABEL: Readonly<Record<string, string>> = {
 
 /** Status filters of the lists. */
 export const FILTER_LABEL: Readonly<Record<string, string>> = {
-  all: msg('All'),
+  all: msg('All#m'),
   draft: msg('Drafts'),
   archived: msg('Archived#filter'),
   in_force: msg('In force'),

@@ -13,7 +13,7 @@ import { Sidebar } from './Sidebar';
  * column of the screen, which starts with the top bar shown at 1 024 px or less (menu button, Codex's logo and name, bell,
  * language over display; logo of Norma 2.3, COQUE.md § 8 bis). No header bar above the screens: each screen renders its own header (components/shell/PageHeader.tsx).
  */
-export function Shell({ sidebar, children }: { sidebar: { screens: Record<Screen, boolean>; user: { name: string; initials: string }; roleTitle: string; keystoneUrl: string; signOut?: boolean }; children: ReactNode }) {
+export function Shell({ sidebar, children }: { sidebar: { screens: Record<Screen, boolean>; user: { name: string; initials: string }; roleTitle: string; keystoneUrl: string; signOut?: boolean; others?: { tasks: number; approvals: number } }; children: ReactNode }) {
   return (
     <AppShell
       className="codex-shell"
