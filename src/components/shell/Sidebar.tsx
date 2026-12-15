@@ -105,10 +105,10 @@ export function Sidebar({ screens, user, roleTitle, keystoneUrl, signOut = false
         <>
           <div className={styles.linkedBlock}>
             <div className={styles.overline}>{tr('Linked app')}</div>
-            <a href={keystoneUrl} target="_blank" rel="noreferrer" className={`coque-entry ${styles.linked}`}>
+            <a href={keystoneUrl} target="_blank" rel="noreferrer" className={`coque-entry ${styles.linked}`} title="Keystone">
               <span className={styles.linkedMark} aria-hidden="true">K</span>
               <span className="coque-entry-label">Keystone</span>
-              <Icon name="external" size={12} sw={1.8} />
+              <Icon name="external" size={12} sw={1.8} className={styles.external} />
             </a>
           </div>
           {/* Help (/aide): what to do, step by step; the design notes: what the model is. */}

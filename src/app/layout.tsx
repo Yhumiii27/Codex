@@ -16,6 +16,7 @@ import { CONF_LEVELS, MATRIX_ROLE, type SimRole } from '@/lib/i18n';
 import { keystoneUrl } from '@/server/integrations/keystone';
 import { authMode } from '@/server/integrations/clavis/rules';
 import { themeFromCookies } from '@/lib/theme';
+import { navPrefFromCookies } from '@norma/charte/ds/nav-mode';
 import { translate } from '@/i18n';
 import { otherToolsCounts } from '@/lib/suite-tasks';
 import { getMatrix, listTemplates, myTodo, recentActivity, typeView, vocabSuggestions } from '@/lib/queries';
@@ -30,7 +31,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
   // Dark / light display (Norma 1.0): the atrium-theme cookie, set on <html> at render so that the page never flashes.
-  const theme = themeFromCookies(await cookies());
+  const cookieStore = await cookies();
+  const theme = themeFromCookies(cookieStore);
+  // Behaviour of the sidebar (Norma 3.3, the suite's atrium-nav cookie), read at render so that the rail never jumps.
+  const nav = navPrefFromCookies((n) => cookieStore.get(n)?.value);
   // A server database left empty (no CODEX_SEED): one page that says how to fill it, in place of the shell and of every
   // screen, which need a person to act as (getCtx leads them to /base-vide).
   if (await databaseIsEmpty()) {
@@ -82,7 +86,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
           recent={recent.map((a) => ({ id: a.id, when: a.when, user: a.user, actionLabel: a.actionLabel, ref: a.currentId ?? a.ref, href: a.href }))}
         >
           {/* The common shell (Norma 2.0): skip link first, sidebar, then <main id="main-content"> holding the screen. */}
-          <Shell sidebar={{ screens: ctx.screens, user: { name: ctx.user.name, initials: ctx.user.initials }, roleTitle: labelOf(ctx.tr, ROLE_LABEL, ctx.role), keystoneUrl: keystoneUrl(), signOut: authMode() === 'clavis', others }}>
+          <Shell nav={nav} sidebar={{ screens: ctx.screens, user: { name: ctx.user.name, initials: ctx.user.initials }, roleTitle: labelOf(ctx.tr, ROLE_LABEL, ctx.role), keystoneUrl: keystoneUrl(), signOut: authMode() === 'clavis', others }}>
             {children}
           </Shell>
         </AppProvider>

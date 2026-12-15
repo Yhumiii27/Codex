@@ -80,5 +80,8 @@ describe('language over display (Norma 2.0, norma/charte/COQUE.md § 4)', () => 
     expect(block(own).length).toBeGreaterThan(100);
     // The tokens of Norma 2.0 the shell uses.
     for (const token of ['--text-title: 26px', '--shell-sidebar-w: 232px', '--pref-opt-w: 36px', '--pref-h: 26px', '--panel-w: 640px']) expect(own).toContain(token);
+    // The glass sidebar of Norma 3.3 (COQUE.md § 2 ter), in both displays.
+    for (const token of ['--radius-xl: 22px', '--shell-rail-w: 72px', '--shell-float-gap: 12px', '--glass-blur: 26px']) expect(own).toContain(token);
+    expect(own.slice(own.indexOf(':root[data-theme="light"]')).match(/--glass-(bg|edge|low|sink|pill|pill-shade|shade):/g)?.length).toBe(7);
   });
 });

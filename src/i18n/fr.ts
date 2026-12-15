@@ -2,6 +2,7 @@
 // French is listed in SAME_IN_FRENCH instead. Checked by tests/unit/i18n-sources.test.ts: every literal passed to
 // `tr()` (or to `t()` in the charte's components Codex uses) has its entry, and every entry is used.
 
+import { COQUE_FR } from '@norma/charte/ds/coque-fr';
 import { TACHES_FR } from '@norma/charte/ds/taches-fr';
 import { FR_HELP } from './fr-help';
 
@@ -13,11 +14,15 @@ import { FR_HELP } from './fr-help';
  */
 export const NORMA_TASKS_FR: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(TACHES_FR).filter(([en, fr]) => en !== fr));
 
+/**
+ * The French of the common shell (Norma 3.3): sidebar, drawer and the setting of the sidebar's behaviour (glass panel,
+ * rail of icons, expand on hover), taken whole from norma/charte/ds/coque-fr.ts like TACHES_FR: its translation wins.
+ */
+export const NORMA_SHELL_FR: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(COQUE_FR).filter(([en, fr]) => en !== fr));
+
 export const FR: Record<string, string> = {
   ...FR_HELP,
   // Shell: sidebar
-  'Main menu': 'Menu principal',
-  'Close menu': 'Fermer le menu',
   'Group DMS': 'GED Groupe',
   Home: 'Accueil',
   Browse: 'Explorateur',
@@ -35,9 +40,7 @@ export const FR: Record<string, string> = {
   'Whole suite': 'Toute la suite',
   'This tool': 'Cet outil',
   'Tasks of the other tools simulated (demonstration data set)': 'Tâches des autres outils simulées (jeu de démonstration)',
-  // Shell: page search (⌘K)
-  'Go to a page…': 'Aller à une page…',
-  'No page matches': 'Aucune page ne correspond',
+  // Shell: sidebar, drawer and page search (⌘K): Norma's French (NORMA_SHELL_FR, end of this table)
   // Shell: page headers (Norma 2.0: one per screen) and the bell
   Dashboard: 'Tableau de bord',
   'Document browser': 'Explorateur documentaire',
@@ -1248,6 +1251,7 @@ export const FR: Record<string, string> = {
   'The holders of the functions are named at launch. Neither the revision’s author nor you will be able to approve it.': 'Les titulaires des fonctions sont désignés au lancement. Ni l’auteur de la révision ni vous ne pourrez la valider.',
   'Only people whose role may approve are offered, never the revision’s author or requester.': 'Seules les personnes dont le rôle permet de valider sont proposées, jamais l’auteur ni le demandeur de la révision.',
   ...NORMA_TASKS_FR,
+  ...NORMA_SHELL_FR,
 };
 
 /** Sources whose French is the same word: checked as such, never given an entry. */
@@ -1278,7 +1282,6 @@ export const SAME_IN_FRENCH: readonly string[] = [
   'import',
   'Import',
   'local',
-  'Menu',
   'Notifications',
   'Organisation',
   'Page',
@@ -1291,4 +1294,6 @@ export const SAME_IN_FRENCH: readonly string[] = [
   'types',
   // Identical in French in norma/charte/ds/taches-fr.ts (Documents, Publications, Catalogue…).
   ...Object.entries(TACHES_FR).filter(([en, fr]) => en === fr).map(([en]) => en),
+  // Identical in French in norma/charte/ds/coque-fr.ts (Menu).
+  ...Object.entries(COQUE_FR).filter(([en, fr]) => en === fr && !(en in TACHES_FR)).map(([en]) => en),
 ];
