@@ -2,7 +2,16 @@
 // French is listed in SAME_IN_FRENCH instead. Checked by tests/unit/i18n-sources.test.ts: every literal passed to
 // `tr()` (or to `t()` in the charte's components Codex uses) has its entry, and every entry is used.
 
+import { TACHES_FR } from '@norma/charte/ds/taches-fr';
 import { FR_HELP } from './fr-help';
+
+/**
+ * The French of the common block of the menus, « Mes tâches » and « Mes approbations » (Norma 2.4), taken whole from
+ * norma/charte/ds/taches-fr.ts so that these components read as in every tool: its translation wins; a screen of Codex
+ * that keeps its own word for the same English passes through a context (`'To do#todo'` « À traiter », `'All#m'`,
+ * `'Approved#m'`). The entries identical in French are listed in SAME_IN_FRENCH.
+ */
+export const NORMA_TASKS_FR: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(TACHES_FR).filter(([en, fr]) => en !== fr));
 
 export const FR: Record<string, string> = {
   ...FR_HELP,
@@ -17,11 +26,15 @@ export const FR: Record<string, string> = {
   Approvals: 'Validations',
   'Archiving & retention': 'Archivage & rétention',
   Help: 'Aide',
-  'To do': 'À traiter',
+  'To do#todo': 'À traiter',
   'Linked app': 'Application liée',
   'Design notes': 'Notes de conception',
   'Sign out': 'Se déconnecter',
   'Simulate a user': 'Simuler un utilisateur',
+  // « Mes tâches » and « Mes approbations » (Norma 2.4): the tabs of the scope (TA-15), the demonstration's notice
+  'Whole suite': 'Toute la suite',
+  'This tool': 'Cet outil',
+  'Tasks of the other tools simulated (demonstration data set)': 'Tâches des autres outils simulées (jeu de démonstration)',
   // Shell: page search (⌘K)
   'Go to a page…': 'Aller à une page…',
   'No page matches': 'Aucune page ne correspond',
@@ -162,7 +175,7 @@ export const FR: Record<string, string> = {
   Owner: 'Propriétaire',
   'Retention#column': 'Rétention',
   'Document type': 'Type de document',
-  All: 'Tous',
+  'All#m': 'Tous',
   Cancel: 'Annuler',
   Create: 'Créer',
   Reference: 'Référence',
@@ -300,7 +313,7 @@ export const FR: Record<string, string> = {
   Overdue: 'En retard',
   'Circuit past its due date: due {date}, {n} days overdue': 'Échéance du circuit dépassée : prévue le {date}, {n} j de retard',
   'In review': 'En révision',
-  Approved: 'Approuvé',
+  'Approved#m': 'Approuvé',
   'In force': 'En vigueur',
   Superseded: 'Remplacé',
   Obsolete: 'Obsolète',
@@ -1234,6 +1247,7 @@ export const FR: Record<string, string> = {
   'Earlier versions stay in the Revisions tab. Until the revision is in force, only the drafting circle sees it.': 'Les versions précédentes restent dans l’onglet Révisions. Tant que la révision n’est pas en vigueur, seul le cercle de rédaction la voit.',
   'The holders of the functions are named at launch. Neither the revision’s author nor you will be able to approve it.': 'Les titulaires des fonctions sont désignés au lancement. Ni l’auteur de la révision ni vous ne pourrez la valider.',
   'Only people whose role may approve are offered, never the revision’s author or requester.': 'Seules les personnes dont le rôle permet de valider sont proposées, jamais l’auteur ni le demandeur de la révision.',
+  ...NORMA_TASKS_FR,
 };
 
 /** Sources whose French is the same word: checked as such, never given an entry. */
@@ -1275,4 +1289,6 @@ export const SAME_IN_FRENCH: readonly string[] = [
   'Site',
   'Type',
   'types',
+  // Identical in French in norma/charte/ds/taches-fr.ts (Documents, Publications, Catalogue…).
+  ...Object.entries(TACHES_FR).filter(([en, fr]) => en === fr).map(([en]) => en),
 ];

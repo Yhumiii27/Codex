@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FR, SAME_IN_FRENCH } from '@/i18n/fr';
+import { TACHES_FR } from '@norma/charte/ds/taches-fr';
 import { translate, translatorFor } from '@/i18n';
 import { ATTACHMENT_LABEL, CONF_LABEL, labelOf, MATRIX_ROLE_LABEL, ORIGIN_LABEL, PERM_LABEL, ROLE_LABEL, SEARCH_SCOPE_LABEL, STATUS_LABEL } from '@/i18n/labels';
 import { HELP } from '@/lib/help';
@@ -96,8 +97,16 @@ describe('English source strings', () => {
   });
 
   it('every French entry is used', () => {
-    expect(Object.keys(FR).filter((s) => !found.has(s))).toEqual([]);
-    expect(SAME_IN_FRENCH.filter((s) => !found.has(s))).toEqual([]);
+    // Norma's French of the common block and the task components is taken whole (labels passed through t() by value).
+    const norma = (s: string) => s in TACHES_FR;
+    expect(Object.keys(FR).filter((s) => !found.has(s) && !norma(s))).toEqual([]);
+    expect(SAME_IN_FRENCH.filter((s) => !found.has(s) && !norma(s))).toEqual([]);
+  });
+
+  it('the common block and « Mes tâches » read as in every tool: Norma’s French wins (Norma 2.4, TACHES_FR)', () => {
+    expect(Object.entries(TACHES_FR).filter(([en, fr]) => translate('fr', en) !== fr)).toEqual([]);
+    expect(translate('fr', 'To do#todo')).toBe('À traiter');
+    expect(translate('fr', 'To do')).toBe('À faire');
   });
 
   it('French is the default; English gives the source; variables are filled', () => {

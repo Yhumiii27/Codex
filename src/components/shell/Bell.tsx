@@ -35,7 +35,7 @@ export function Bell() {
       </button>
       {open && (
         <div className={`popover ${styles.pop}`} role="dialog" aria-label={tr('Notifications')}>
-          <h2 className="sec-title">{tr('To do')}</h2>
+          <h2 className="sec-title">{tr('To do#todo')}</h2>
           {pending.length === 0 && <div className="text-muted" style={{ fontSize: 'var(--text-control)' }}>{tr('Nothing to do for now.')}</div>}
           {pending.length > 0 && (
             <div className={styles.pending}>

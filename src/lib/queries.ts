@@ -885,7 +885,7 @@ export async function workflowsWhere(ctx: Ctx, where?: SQL) {
     const cur = ws[w.step];
     const doc = docBy.get(w.docId);
     const rev = revBy.get(w.revisionId);
-    const outcomeL = w.outcome === 'approved' ? tr('Approved') : w.outcome === 'rejected' ? tr('Rejected') : w.outcome === 'recalled' ? tr('Recalled') : null;
+    const outcomeL = w.outcome === 'approved' ? tr('Approved#m') : w.outcome === 'rejected' ? tr('Rejected') : w.outcome === 'recalled' ? tr('Recalled') : null;
     const daysLate = circuitDaysLate({ outcome: w.outcome, done: !!w.outcome || w.step >= ws.length, due: w.due }, today);
     return {
       ...w,
