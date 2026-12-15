@@ -48,7 +48,9 @@ describe('Shell: skip link, landmarks, help', () => {
 
   it.each(['fr', 'en'] as const)('in %s, names the sidebar, links to the help as the current page, and leaves the <h1> to the screen', async (lang) => {
     const html = await shell(lang);
-    expect(html).toMatch(new RegExp(`<aside id="coque-sidebar" class="coque-side" aria-label="${translate(lang, 'Main menu')}"`));
+    // By default a rail of icons that expands over the page on hover (Norma 3.3, COQUE.md § 2 ter).
+    expect(html).toMatch(/<div class="coque is-rail codex-shell">/);
+    expect(html).toMatch(new RegExp(`<aside id="coque-sidebar" class="coque-side is-narrow" aria-label="${translate(lang, 'Main menu')}"`));
     expect(html).toMatch(new RegExp(`<a [^>]*href="/aide"[^>]*aria-current="page"[^>]*>.*?${translate(lang, 'Help')}</span></a>`));
     // No header bar of its own: the title of each screen is its PageHeader's <h1>.
     expect(html).not.toMatch(/<h1/);
