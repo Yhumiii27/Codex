@@ -260,7 +260,7 @@ Détail et inventaire : `docs/postgres.md`, « Échanges avec les autres outils 
 - **Fidélité à la maquette** : `design/GED Groupe.dc.html`, Nocturne copié dans `src/app/nocturne.css`, un CSS module
   par écran.
 - **Affichage sombre / clair** (Norma 1.0 ; nom de Norma 3.0, l'ancien nom lu à défaut pendant la transition, jamais écrit) : cookie `atrium-theme` lu par `src/app/layout.tsx`, qui pose `data-theme`
-  sur `<html>` ; bouton `src/components/shell/ThemeToggle.tsx` à droite du sélecteur FR / EN. Le bloc clair de
+  sur `<html>` ; paire langue / affichage `src/components/shell/Prefs.tsx` (`PrefsStack` de la charte : FR | EN au-dessus de sombre | clair, dernier élément de l'en-tête de page). Le bloc clair de
   `src/app/nocturne.css` est celui de `norma/charte/nocturne.css` (mêmes valeurs, `tests/unit/theme.test.ts`). Une
   couleur en dur se remplace par une variable ; un écart propre au thème clair s'écrit `:root[data-theme="light"] …`
   (`:global(...)` dans un CSS module).
