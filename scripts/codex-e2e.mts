@@ -291,11 +291,11 @@ async function approbation(r: Run) {
   const text = await mainText(page);
   check(text.includes(tr('In force')) && !text.includes(tr('No revision in force')), `la fiche ne montre pas « ${tr('In force')} »`);
   await open(page, `${r.base}/validations?f=done&r=${encodeURIComponent(wf)}`);
-  check((await mainText(page)).includes(tr('Approved')), `le circuit ne se dit pas « ${tr('Approved')} »`);
+  check((await mainText(page)).includes(tr('Approved#m')), `le circuit ne se dit pas « ${tr('Approved#m')} »`);
   await actAs(r, OUTSIDER);
   await open(page, record(r, docId));
   check((await mainText(page)).includes(title), `${OUTSIDER} ne voit pas le document en vigueur`);
-  done(r, `${docId} en vigueur (révision A), circuit « ${tr('Approved')} », visible de ${OUTSIDER}`);
+  done(r, `${docId} en vigueur (révision A), circuit « ${tr('Approved#m')} », visible de ${OUTSIDER}`);
 }
 
 /** A step rejected with its reason; a new working version, then a new approval request. */
