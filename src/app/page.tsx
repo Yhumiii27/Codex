@@ -13,9 +13,10 @@ import { dueDeadlines, inForceThisWeek, myTodo, recentActivity, recentDocs } fro
 import styles from './home.module.css';
 import { screenTitle } from '@/lib/titles';
 
-/** A KPI card: a link when the role may open its screen, otherwise a plain card (never a dead end). */
-function Kpi({ href, ok, children }: { href: string; ok: boolean; children: ReactNode }) {
-  const cls = `card elev-sm coque-kpi ${styles.kpi}`;
+/** A KPI card: a link when the role may open its screen, otherwise a plain card (never a dead end). `lead`: the main
+ *  figure of the page, filled with the accent (Norma 3.5, COQUE.md § 1 bis: one per page at most). */
+function Kpi({ href, ok, lead, children }: { href: string; ok: boolean; lead?: boolean; children: ReactNode }) {
+  const cls = `card elev-sm coque-kpi${lead ? ' is-lead' : ''} ${styles.kpi}`;
   return ok ? <Link href={href} className={cls}>{children}</Link> : <div className={cls}>{children}</div>;
 }
 
@@ -61,7 +62,7 @@ export default async function HomePage() {
       />
       <div className={`screen ${styles.page}`} data-screen-label="Accueil">
         <KpiGrid min={170}>
-          <Kpi href="/validations?f=mine" ok={ctx.screens.workflow}><div className="coque-kpi-label">{tr('To approve')}</div><div className="coque-kpi-value">{toApprove}</div><div className="coque-kpi-sub">{tr('workflows waiting for your decision')}</div></Kpi>
+          <Kpi href="/validations?f=mine" ok={ctx.screens.workflow} lead><div className="coque-kpi-label">{tr('To approve')}</div><div className="coque-kpi-value">{toApprove}</div><div className="coque-kpi-sub">{tr('workflows waiting for your decision')}</div></Kpi>
           <Kpi href="/archivage" ok={ctx.screens.retention}><div className="coque-kpi-label">{tr('Due within 90 days')}</div><div className="coque-kpi-value">{due.length}</div><div className="coque-kpi-sub">{tr('retention, expiry or review falling due')}</div></Kpi>
           <Kpi href="/explorateur?status=in_force" ok={ctx.screens.explorer}><div className="coque-kpi-label">{tr('In force this week')}</div><div className="coque-kpi-value">{inForceWeek}</div><div className="coque-kpi-sub">{tr('new revisions entered into force')}</div></Kpi>
         </KpiGrid>
