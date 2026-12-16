@@ -128,7 +128,8 @@ th > .sr-only { position: static; display: block; }
 
 /* Links rendered as buttons keep the button's own colour on hover. */
 a.btn:hover { color: var(--color-text); }
-a.btn-primary:hover, a.btn-ghost:hover { color: var(--color-accent); }
+a.btn-primary:hover { color: var(--color-on-accent); } /* Norma 3.5: the main button is filled */
+a.btn-ghost:hover { color: var(--color-accent); }
 
 /* A wide table scrolls sideways within the screen instead of pushing the page past the window (WCAG 1.4.10). */
 .codex-table-scroll { overflow-x: auto; min-width: 0; }
@@ -139,3 +140,8 @@ a.btn-primary:hover, a.btn-ghost:hover { color: var(--color-accent); }
 /* Light display: the ⌘K hint of the page search in --color-neutral-500 is 3.9:1 on white (norma/charte/README.md,
    « Contraste en clair »); one step darker, 4.5:1 or more. To be carried into Norma's coque.css. */
 :root[data-theme="light"] .coque-kbd { color: var(--color-neutral-400); }
+/* Norma 3.5 (COQUE.md § 1 bis): on the secondary tone (page header band, table headings), the accent of a link or of an
+   outlined tag falls under 4.5:1; text there takes --color-text or -neutral-300, the outline keeps the accent. */
+.coque-crumb a { color: var(--color-neutral-300); }
+.coque-crumb a:hover { color: var(--color-text); }
+.coque-header .tag-outline, .table th .tag-outline { color: var(--color-text); }

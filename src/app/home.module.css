@@ -1,6 +1,6 @@
 .page { display: flex; flex-direction: column; gap: 26px; max-width: 1180px; }
 /* A KPI tile (coque-kpi of the charte) that leads to its screen. */
-.kpi { text-align: left; border: 0; color: inherit; font: inherit; text-decoration: none; }
+.kpi { text-align: left; border: 0; border-top: 3px solid var(--color-accent); /* Norma 3.5: accent rule of the tiles */ color: inherit; font: inherit; text-decoration: none; }
 a.kpi:hover { color: inherit; box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--color-accent-700); }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 28px; }
 .col { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
