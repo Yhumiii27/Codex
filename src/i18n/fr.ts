@@ -28,6 +28,7 @@ export const FR: Record<string, string> = {
   Browse: 'Explorateur',
   Search: 'Recherche',
   Departments: 'Départements',
+  'All departments': 'Tous les départements',
   Approvals: 'Validations',
   'Archiving & retention': 'Archivage & rétention',
   Help: 'Aide',

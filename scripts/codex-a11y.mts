@@ -25,7 +25,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import type { Browser, Page } from 'playwright-core';
+import type { Browser, Locator, Page } from 'playwright-core';
 import type { Lang } from '../src/lib/i18n';
 import { translatorFor, type Translate } from '../src/i18n/index';
 import { launchChromium, pageAction, serverLogTail, startServer, stopServer, waitHealthy } from './codex-browser.mjs';
@@ -96,11 +96,12 @@ const PAGES: { name: string; path: string }[] = [
  * Main dialogs: the screen, then the button that opens it (by its accessible name, from the dictionary). Each is closed
  * with Escape, never sent: the database is not changed.
  */
-const DIALOGS: { name: string; path: string; button: (tr: Translate) => string | RegExp }[] = [
+const DIALOGS: { name: string; path: string; button: (tr: Translate) => string | RegExp; via?: (tr: Translate) => string | RegExp }[] = [
   { name: 'Nouveau depuis un modèle', path: '/', button: (tr) => tr('New from template') },
   { name: 'Déposer un fichier', path: '/', button: (tr) => tr('Upload a file') },
-  { name: 'Notes de conception', path: '/', button: (tr) => tr('Design notes') },
-  { name: 'Simuler un utilisateur', path: '/', button: () => /Claire Bardet/ },
+  // Norma 3.4: the design notes are in the header's help button, « Simuler un utilisateur » in the person's menu.
+  { name: 'Notes de conception', path: '/', via: (tr) => tr('Help'), button: (tr) => tr('Design notes') },
+  { name: 'Simuler un utilisateur', path: '/', via: () => /Claire Bardet/, button: (tr) => tr('Simulate a user') },
   { name: 'Modifier les métadonnées', path: '/documents/PRO-QUA-0001', button: (tr) => tr('Edit metadata') },
   // A change is asked of a document without a modification in progress (O-12, D-34): REG-HSE-0001, in force.
   { name: 'Demander une modification', path: '/documents/REG-HSE-0001', button: (tr) => tr('Request a change') },
@@ -173,8 +174,17 @@ async function skipLink(page: Page, base: string, tr: Translate) {
 async function dialog(page: Page, base: string, d: (typeof DIALOGS)[number], tr: Translate, lang: Lang, size?: Size) {
   await open(page, base, d.path);
   const name = d.button(tr);
+  // A menu to open first (help button of the header, the person's menu at the foot of the bar): its row is a menu item.
+  let row: Locator | null = null;
+  if (d.via) {
+    const via = d.via(tr);
+    const opener = await pageAction(page, via, { actions: tr('Actions'), menu: tr('Menu') }, typeof via === 'string');
+    if (await opener.count()) await opener.click({ timeout: 5_000 }).catch(() => opener.evaluate((b) => (b as HTMLElement).click()));
+    row = page.getByRole('menuitem', { name, exact: typeof name === 'string' }).first();
+    await row.waitFor({ timeout: 3_000 }).catch(() => {});
+  }
   // A page action may be a row of the header's « Actions » menu, a sidebar button inside the drawer (Norma 2.0).
-  const btn = await pageAction(page, name, { actions: tr('Actions'), menu: tr('Menu') });
+  const btn = row ?? (await pageAction(page, name, { actions: tr('Actions'), menu: tr('Menu') }));
   const tag = size && size.key !== 'bureau' ? ` (${size.label})` : '';
   if (!(await btn.count())) { problems.push(`${d.name}${tag} : bouton introuvable sur ${d.path}`); return; }
   if (await btn.isDisabled()) { problems.push(`${d.name}${tag} : bouton inactif sur ${d.path}`); return; }

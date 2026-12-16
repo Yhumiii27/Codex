@@ -7,6 +7,7 @@ import { getDb, schema as s, type Db } from '@/db';
 import { MATRIX_ROLE, SIM_ROLES, type Lang, type Perm, type SimRole } from './i18n';
 import { translatorFor, type Translate } from '@/i18n';
 import { promoteDue } from './lifecycle';
+import { screensFor } from '@/components/shell/nav-model';
 import { openProjectCodes } from './access';
 import { schedulerPromotes } from './scheduler-state';
 import { SESSION_COOKIE, accessNow, unseal, type SessionData } from '@/server/integrations/clavis/auth';
@@ -120,7 +121,7 @@ async function assembleCtx(db: Db, refs: CtxRefs, user: User, role: SimRole, lan
     label: (axis, key) => (key ? labels.get(`${axis}:${key}`) ?? key : '—'),
     can: (p) => perms.has(p),
     seesAll: role === 'gestionnaire',
-    screens: { home: true, explorer: true, search: true, departments: true, workflow: role !== 'auditeur', retention: role !== 'collaborateur', admin: perms.has('admin') },
+    screens: screensFor(role, perms.has('admin')),
     userName: (id) => (id ? byId.get(id)?.name ?? id : '—'),
   };
 }

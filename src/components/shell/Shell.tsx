@@ -6,6 +6,7 @@ import { ToolLogo } from '@norma/charte/ds/ToolLogo';
 import type { NavPref } from '@norma/charte/ds/nav-mode';
 import type { Screen } from '@/lib/context';
 import { Bell } from './Bell';
+import { HelpMenu } from './HelpMenu';
 import { Prefs } from './Prefs';
 import { Sidebar } from './Sidebar';
 
@@ -22,7 +23,7 @@ export function Shell({ nav, sidebar, children }: { nav?: NavPref; sidebar: { sc
       className="codex-shell"
       nav={nav}
       sidebar={<Sidebar {...sidebar} />}
-      topbar={<MobileTopBar name="Codex" logo={<ToolLogo code="codex" size={20} />} tools={<Bell />} prefs={<Prefs />} />}
+      topbar={<MobileTopBar name="Codex" logo={<ToolLogo code="codex" size={20} />} tools={<><HelpMenu /><Bell /></>} prefs={<Prefs />} />}
     >
       {children}
     </AppShell>

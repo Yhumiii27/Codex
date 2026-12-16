@@ -1,17 +1,24 @@
-/* What Codex adds to the common sidebar (norma/charte/coque.css): the linked app above the help and the person. */
-.linkedBlock { display: flex; flex-direction: column; gap: 2px; }
+/* What Codex adds to the common sidebar (norma/charte/coque.css): the menu of the person, at the foot of the bar
+   (Norma 3.4, COQUE.md § 2 quater: the person alone; simulating a user or signing out, and the linked app, in her menu). */
+.person { position: relative; }
+.menu {
+  position: fixed; z-index: 70; /* above the drawer of 1 024 px or less (66) */ min-width: 232px;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-lg);
+}
+.row {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 6px 8px;
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text);
+  font: inherit; font-size: var(--text-control); text-align: left; text-decoration: none; cursor: pointer;
+}
+.row:hover, .row:focus-visible { background: var(--color-neutral-900); }
+.sep { height: 1px; margin: 4px 2px; background: var(--color-divider); }
 .overline {
-  padding: 0 8px 2px; font-size: var(--text-eyebrow); letter-spacing: var(--tracking-caps); text-transform: uppercase;
+  padding: 2px 8px; font-size: var(--text-eyebrow); letter-spacing: var(--tracking-caps); text-transform: uppercase;
   color: var(--color-neutral-400);
 }
-.linked { gap: 8px; }
 .linkedMark {
   width: 18px; height: 18px; flex: none; border-radius: 4px; border: 1px solid var(--color-neutral-600);
   display: grid; place-items: center; font-size: 9px; font-weight: var(--weight-strong);
 }
-
-/* The rail of icons (Norma 3.3, COQUE.md § 2 ter): only the « K » mark of the linked app stays, centred like the others. */
-@media (min-width: 1025px) {
-  :global(.coque-side.is-narrow) .overline,
-  :global(.coque-side.is-narrow) .external { display: none; }
-}
+.external { margin-left: auto; color: var(--color-neutral-400); }

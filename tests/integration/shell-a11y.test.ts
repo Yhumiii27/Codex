@@ -10,7 +10,7 @@ import { actAs, setLangCookie } from '../support/session';
 
 // The shell every screen sits in (src/app/layout.tsx), for keyboard and screen reader users (point 55 of
 // docs/reste-a-faire.md, docs/accessibilite.md), now the common shell of Norma 2.0 (norma/charte/COQUE.md): « Aller au
-// contenu » first in the page, towards <main id="main-content">; a named sidebar that leads to the help (/aide); no
+// contenu » first in the page, towards <main id="main-content">; a named sidebar, the help (/aide) in the headers; no
 // header bar above the screens (each screen renders its own header, its <h1>). `npm run a11y` checks in a browser that
 // the link shows when focused and moves the focus.
 
@@ -46,12 +46,21 @@ describe('Shell: skip link, landmarks, help', () => {
     expect(html).toContain(`<html lang="${lang}"`);
   });
 
-  it.each(['fr', 'en'] as const)('in %s, names the sidebar, links to the help as the current page, and leaves the <h1> to the screen', async (lang) => {
+  it.each(['fr', 'en'] as const)('in %s, names the sidebar, keeps the person alone at its foot, puts the help in the top bar, and leaves the <h1> to the screen', async (lang) => {
     const html = await shell(lang);
     // By default a rail of icons that expands over the page on hover (Norma 3.3, COQUE.md § 2 ter).
     expect(html).toMatch(/<div class="coque is-rail codex-shell">/);
     expect(html).toMatch(new RegExp(`<aside id="coque-sidebar" class="coque-side is-narrow" aria-label="${translate(lang, 'Main menu')}"`));
-    expect(html).toMatch(new RegExp(`<a [^>]*href="/aide"[^>]*aria-current="page"[^>]*>.*?${translate(lang, 'Help')}</span></a>`));
+    // Norma 3.4 (COQUE.md § 2 quater): the help and the design notes left the foot of the bar for the help button of the
+    // headers (here the top bar's), named by its text; the foot holds the person alone, her menu the linked app.
+    const topbar = html.slice(html.indexOf('<div class="coque-topbar"'));
+    expect(topbar).toMatch(new RegExp(`<button type="button" class="btn btn-secondary btn-icon" aria-haspopup="menu" aria-expanded="false">.*?<span class="sr-only">${translate(lang, 'Help')}</span></button>`));
+    const side = html.slice(html.indexOf('<aside'), html.indexOf('</aside>'));
+    expect(side).not.toContain('href="/aide"');
+    expect(side).not.toContain(translate(lang, 'Design notes'));
+    expect(side).toMatch(/<button type="button" class="coque-user" aria-haspopup="menu" aria-expanded="false">/);
+    // One icon per section after the common block (sections of the menu, named).
+    expect(side).toContain(`aria-label="${translate(lang, 'Menu sections')}"`);
     // No header bar of its own: the title of each screen is its PageHeader's <h1>.
     expect(html).not.toMatch(/<h1/);
     expect(html).not.toMatch(/<header/);
