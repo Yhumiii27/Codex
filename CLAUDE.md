@@ -179,7 +179,7 @@ npm run norma:check  # copie de Norma intacte, dépendances conformes à norma/d
   accès retiré ou un rôle changé dans Clavis vaut à la page suivante ; vue illisible = refus. Lectures `clavis.pub_acces` et
   `clavis.pub_personnes` (liens accordés par Matrix). Test : `tests/integration/clavis-sign-in.test.ts`.
 - **Utilisateur et rôle simulés** par cookie (`CODEX_AUTH=demo`, par défaut). Par défaut : Claire Bardet, gestionnaire documentaire. Pour changer,
-  cliquer sur le profil en bas de la barre latérale.
+  cliquer sur le profil en bas de la barre latérale, puis « Simuler un utilisateur ».
 - **Pas de secrets dans le dépôt.** Les variables sont décrites dans `.env.example`, et `.gitignore` exclut `.env*`,
   les clés et les dossiers de build.
 - **Tests.** Vitest (`vitest.config.ts`), fichiers `tests/**/*.test.ts` ; `tests/unit/` teste les règles pures de
@@ -265,6 +265,13 @@ Détail et inventaire : `docs/postgres.md`, « Échanges avec les autres outils 
   simulation | views (défaut : simulation avec `CODEX_AUTH=demo`, off avec Clavis). Phase 1 : rien ne se décide dans ces
   listes, chaque ligne s'ouvre là où elle se traite. Français de `TACHES_FR` repris tel quel (`NORMA_TASKS_FR` de
   `src/i18n/fr.ts`) : « À traiter » de Codex s'écrit `'To do#todo'`.
+
+- **Barre latérale à un niveau** (Norma 3.4, `norma/charte/COQUE.md` § 2 quater, CX-N11, 16 décembre 2026) : barre fixe ;
+  tronc commun, puis une icône par ligne (`RailSections` de `src/components/shell/Sidebar.tsx` : Recherche et Archivage
+  et rétention en entrées, Départements et Administration — ses 7 onglets — en sections), la personne seule au pied (son
+  menu : Simuler un utilisateur ou Se déconnecter, puis l'application liée Keystone) ; Aide et Notes de conception dans le
+  bouton d'aide des en-têtes (`HelpMenu`) ; lignes par rôle (`nav-model.ts`) contrôlées par `railProblem`
+  (`tests/unit/rail.test.ts` : 10 au plus).
 
 ## Conventions
 

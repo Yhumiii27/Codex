@@ -122,7 +122,9 @@ async function actAs(r: Run, userId: string) {
 /** The people of the profile menu: name → identifier (the list the menu offers). */
 async function people(page: Page, base: string): Promise<Map<string, string>> {
   await open(page, `${base}/`);
+  // The person's menu at the foot of the bar (Norma 3.4), then « Simuler un utilisateur ».
   await page.getByRole('button', { name: /Claire Bardet/ }).first().click();
+  await page.getByRole('menuitem', { name: tr('Simulate a user'), exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor({ timeout: TIMEOUT });
   const options = await dialog.locator('select').first().locator('option').evaluateAll((os) => os.map((o) => [o.textContent ?? '', (o as HTMLOptionElement).value] as [string, string]));
